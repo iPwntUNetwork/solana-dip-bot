@@ -265,6 +265,23 @@ def _cors(resp):
         resp.headers["Vary"] = "Origin"
         resp.headers["Access-Control-Allow-Methods"] = "GET,POST,OPTIONS"
         resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    # Security headers (P1 hardening). The panel is a self-contained page with
+    # inline styles/scripts, so CSP allows 'unsafe-inline' but blocks external
+    # script/frame/object injection and clickjacking.
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    resp.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    resp.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
+        "form-action 'self'; object-src 'none'")
+    # HSTS only when the panel is actually served over TLS (behind a proxy).
+    if COOKIE_SECURE or os.environ.get("ENABLE_HSTS", "").lower() in ("1", "true", "yes", "on"):
+        resp.headers.setdefault("Strict-Transport-Security",
+                                "max-age=31536000; includeSubDomains")
     return resp
 
 
