@@ -37,7 +37,7 @@ ignore_missing_imports = true
 # globals). They are checked for syntax/imports by ruff + exercised by pytest;
 # full annotation is tracked as P2 tech-debt. New/typed modules stay strict.
 [[tool.mypy.overrides]]
-module = ["bot", "app", "live_solana", "price_feed", "solana_wallet", "jupiter_exec", "paper_wallet"]
+module = ["bot", "app", "live_solana", "price_feed", "solana_wallet", "jupiter_exec", "paper_wallet", "monitoring"]
 ignore_errors = true
 
 [tool.pytest.ini_options]

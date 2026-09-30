@@ -250,7 +250,13 @@ class Bot:
         entry = {"ts": time.time(), "time": now_iso(), "level": level, "msg": msg}
         self.logs.append(entry)
         try:
-            with open(os.path.join(DATA, "bot.log"), "a") as f:
+            log_path = os.path.join(DATA, "bot.log")
+            try:
+                from monitoring import rotate_log_if_needed
+                rotate_log_if_needed(log_path)
+            except Exception:
+                pass
+            with open(log_path, "a") as f:
                 f.write(f"[{entry['time']}] [{level.upper()}] {msg}\n")
         except Exception:
             pass
