@@ -100,11 +100,17 @@ class DipClimbStrategy:
         elif ind["ups"] >= 1 and drop > 1.0:
             score += 5
 
-        # 5) falling-knife guard: violent flush = wait, don't catch
+        # 5) falling-knife guard: violent flush = wait, don't catch.
+        # A flat -25 pts was NOT always enough to keep a violent flush below
+        # min_dip_score (P1 finding). Scale the penalty with the severity of
+        # the flush so a -20% knife can never score as a buy.
         knife = self.dip.get("falling_knife_guard_pct", 8.0)
         if ind["mom10"] is not None and ind["mom10"] < -knife:
-            score -= 25
-            reasons.append(f"FALLING KNIFE guard: {ind['mom10']:.1f}% in 10 ticks — standing aside")
+            severity = min(3.0, abs(ind["mom10"]) / knife)  # 1.0 at the guard, 3.0 at 3x
+            penalty = 25.0 * severity
+            score -= penalty
+            reasons.append(f"FALLING KNIFE guard: {ind['mom10']:.1f}% in 10 ticks "
+                           f"(-{penalty:.0f} pts) — standing aside")
 
         # 6) MACD histogram turning up adds conviction
         if ind["macd_hist"] > 0 and drop > 1.0:
