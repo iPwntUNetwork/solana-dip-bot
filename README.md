@@ -8,9 +8,10 @@ prices with fee + slippage charged on every fill, so paper PnL mirrors what a li
 have shown. A **self-custody Solana live path** (Jupiter swaps) can be armed once the safety
 rails are verified.
 
-> ⚠️ **Status: NOT cleared for real funds yet.** See [`docs/GO-LIVE-STATUS.md`](docs/GO-LIVE-STATUS.md)
-> and the full audit in [`docs/audit-report.html`](docs/audit-report.html). Keep `dryrun=true`
-> until the open P0 items are closed.
+> ⚠️ **Status: all code-level P0/P1 items are closed; 3 operational items need your infra before real funds.**
+> See [`docs/GO-LIVE-STATUS.md`](docs/GO-LIVE-STATUS.md) and the full audit in
+> [`docs/audit-report.html`](docs/audit-report.html). Keep `dryrun=true` until the operational
+> items (backup destination, alert webhook, HTTPS + dedicated RPC) are done.
 
 ---
 
@@ -102,12 +103,19 @@ Safety rails: per-trade + daily-loss caps, Jupiter-vs-feed price check, slippage
 ├── paper_wallet.py        # ledger: paper fills + real-fill booking
 ├── price_feed.py          # price source failover (Binance → Kraken → Coinbase → CoinGecko)
 ├── persist.py             # crash-safe atomic JSON state persistence
+├── monitoring.py          # /healthz health snapshot, watchdog, webhook alerts, log rotation
 ├── config.json            # bank, fees, presets, risk limits, live caps
 ├── static/dashboard.html  # self-contained trading terminal UI
 ├── android-app/           # biometric-locked panel viewer (Kotlin)
-├── docs/                  # audit report, ops plan, P0 fix diff, go-live status
+├── tests/                 # pytest suite (106 tests)
+├── scripts/               # backup.sh, restore.sh, parity_check.py
+├── deploy/                # systemd units (dipbot-backup.service/.timer)
+├── .github/workflows/     # CI: ruff + mypy + pytest + pip-audit + gitleaks
+├── docs/                  # audit report, ops plan, go-live status, security/DR runbooks
 ├── .env.example           # every supported env var (placeholders only)
-├── requirements.txt
+├── requirements.txt       # pinned + SHA-256 hashed
+├── requirements-dev.txt   # CI tooling
+├── pyproject.toml         # ruff / mypy / pytest config
 └── vps-setup.sh
 ```
 
@@ -125,13 +133,33 @@ Safety rails: per-trade + daily-loss caps, Jupiter-vs-feed price check, slippage
 
 ---
 
+## Development & CI
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+ruff check .          # lint
+mypy .                # types
+pytest                # 106 unit tests
+pip-audit -r requirements.txt   # dependency vulnerabilities
+python scripts/parity_check.py  # paper-vs-live parity (exit 0 = OK)
+```
+
+CI (`.github/workflows/ci.yml`) runs all of the above plus a `gitleaks` secret scan on every PR
+and push to `main`. Install runtime deps reproducibly with
+`pip install --require-hashes -r requirements.txt`.
+
+---
+
 ## Documentation
 
 | Doc | What it is |
 |-----|------------|
-| [`docs/GO-LIVE-STATUS.md`](docs/GO-LIVE-STATUS.md) | Current P0/P1 findings summary + what's still open |
+| [`docs/GO-LIVE-STATUS.md`](docs/GO-LIVE-STATUS.md) | Current P0/P1 status + what's still open |
 | [`docs/audit-report.html`](docs/audit-report.html) | Full audit: 23 findings with severity, file/line, fix |
 | [`docs/ops-plan.html`](docs/ops-plan.html) | Standing ops team: roles, cadence, incident runbook, change mgmt |
+| [`docs/BACKUP-RESTORE.md`](docs/BACKUP-RESTORE.md) | Encrypted off-VPS backup + restore drill |
+| [`docs/SECRETS-ROTATION.md`](docs/SECRETS-ROTATION.md) | Secret inventory, rotation cadence, procedures |
+| [`docs/PANEL-SECURITY.md`](docs/PANEL-SECURITY.md) | HTTPS/reverse-proxy + panel hardening |
 | [`docs/p0-fixes.diff`](docs/p0-fixes.diff) | Unified diff of the P0 fixes applied to this codebase |
 
 ---
