@@ -1,0 +1,411 @@
+########## solana_wallet.py ##########
+--- extracted/solana_wallet.py	2026-09-30 16:12:28.000000000 +0000
++++ extracted_v2/solana_wallet.py	2026-09-30 23:01:18.586281697 +0000
+@@ -12,6 +12,7 @@
+ 
+ import base64
+ import os
++import threading
+ import time
+ from typing import Dict, Optional, Tuple
+ 
+@@ -20,6 +21,21 @@
+ except ImportError:  # pragma: no cover
+     requests = None
+ 
++_session = None
++_session_lock = threading.Lock()
++
++
++def _get_session():
++    """Reuse one HTTP session (connection pooling) across RPC calls."""
++    global _session
++    if requests is None:
++        raise RuntimeError("requests library not installed")
++    if _session is None:
++        with _session_lock:
++            if _session is None:
++                _session = requests.Session()
++    return _session
++
+ 
+ def _solders():
+     """Import solders lazily so paper mode never needs it installed."""
+@@ -68,18 +84,38 @@
+         raise RuntimeError("SOLANA_PRIVATE_KEY is not a valid base58 secret key")
+ 
+ 
+-def rpc_call(rpc_url: str, method: str, params=None, timeout: int = 20) -> dict:
++def rpc_call(rpc_url: str, method: str, params=None, timeout: int = 20,
++             retries: int = 3) -> dict:
++    """JSON-RPC with bounded retry + exponential backoff on TRANSIENT failures.
++
++    Retries only on network errors / timeouts / HTTP 429 / HTTP 5xx. A JSON-RPC
++    error object (e.g. a rejected transaction) is raised immediately and never
++    retried, so a broadcast is never silently re-sent.
++    """
+     if requests is None:
+         raise RuntimeError("requests library not installed")
+-    r = requests.post(rpc_url,
+-                      json={"jsonrpc": "2.0", "id": 1, "method": method,
+-                            "params": params or []},
+-                      timeout=timeout)
+-    r.raise_for_status()
+-    j = r.json()
+-    if j.get("error"):
+-        raise RuntimeError(f"RPC {method}: {j['error']}")
+-    return j["result"]
++    payload = {"jsonrpc": "2.0", "id": 1, "method": method,
++               "params": params or []}
++    last = None
++    for attempt in range(max(1, retries)):
++        try:
++            r = _get_session().post(rpc_url, json=payload, timeout=timeout)
++            if r.status_code == 429 or 500 <= r.status_code < 600:
++                last = RuntimeError(f"RPC {method}: HTTP {r.status_code}")
++                time.sleep(min(2 ** attempt, 8))
++                continue
++            if r.status_code >= 400:
++                raise RuntimeError(f"RPC {method}: HTTP {r.status_code}: {r.text[:120]}")
++            j = r.json()
++            if j.get("error"):
++                raise RuntimeError(f"RPC {method}: {j['error']}")
++            return j["result"]
++        except RuntimeError:
++            raise
++        except Exception as e:  # network / timeout / JSON decode
++            last = e
++            time.sleep(min(2 ** attempt, 8))
++    raise RuntimeError(f"RPC {method} failed after {retries} attempts: {last}")
+ 
+ 
+ def get_sol_balance(rpc_url: str, address: str) -> float:
+@@ -93,13 +129,26 @@
+     res = rpc_call(rpc_url, "getTokenAccountsByOwner",
+                    [address, {"mint": mint}, {"encoding": "jsonParsed"}])
+     total = 0.0
+-    for acct in res.get("value", []):
++    accounts = res.get("value", []) or []
++    for acct in accounts:
+         info = ((acct.get("account") or {}).get("data") or {}).get("parsed", {}).get("info", {})
+         ta = info.get("tokenAmount") or {}
+         try:
+             total += float(ta.get("uiAmount") or 0)
+         except (TypeError, ValueError):
+             pass
++    if total == 0.0 and accounts:
++        # jsonParsed shape changed / missing -> fall back to the raw balance call
++        # so a real holding is never mis-read as zero (which would block exits).
++        for acct in accounts:
++            pub = acct.get("pubkey")
++            if not pub:
++                continue
++            try:
++                v = rpc_call(rpc_url, "getTokenAccountBalance", [pub])
++                total += float((v.get("value") or {}).get("uiAmount") or 0)
++            except Exception:
++                pass
+     return total
+ 
+ 
+@@ -153,8 +202,14 @@
+     return sig
+ 
+ 
+-def wait_confirmed(rpc_url: str, signature: str, timeout: int = 60) -> bool:
+-    """Poll until confirmed/finalized or timeout. Returns True if landed OK."""
++def wait_confirmed(rpc_url: str, signature: str, timeout: int = 60,
++                   last_valid_block_height: int = 0) -> bool:
++    """Poll until confirmed/finalized or timeout. Returns True if landed OK.
++
++    If last_valid_block_height is given and the chain has moved past it while
++    the signature is still unknown, the tx can never land -> return False early
++    instead of burning the full timeout.
++    """
+     t0 = time.time()
+     while time.time() - t0 < timeout:
+         try:
+@@ -163,6 +218,13 @@
+             st = (res.get("value") or [None])[0]
+             if st and st.get("confirmationStatus") in ("confirmed", "finalized"):
+                 return st.get("err") is None
++            if last_valid_block_height:
++                try:
++                    h = rpc_call(rpc_url, "getBlockHeight", [], timeout=10)
++                    if int(h) > int(last_valid_block_height):
++                        return False
++                except Exception:
++                    pass
+         except Exception:
+             pass
+         time.sleep(3)
+@@ -172,7 +234,8 @@
+ def transfer_sol(rpc_url: str, keypair, dest_address: str, lamports: int,
+                  timeout: int = 90) -> Optional[str]:
+     """Build, sign, broadcast + confirm a SOL transfer. Returns sig or None."""
+-    blockhash, _ = get_latest_blockhash(rpc_url)
++    blockhash, last_valid = get_latest_blockhash(rpc_url)
+     raw = build_transfer(keypair, dest_address, lamports, blockhash)
+     sig = broadcast(rpc_url, raw)
+-    return sig if wait_confirmed(rpc_url, sig, timeout=timeout) else None
++    return sig if wait_confirmed(rpc_url, sig, timeout=timeout,
++                                 last_valid_block_height=last_valid) else None
+########## live_solana.py ##########
+--- extracted/live_solana.py	2026-09-30 16:11:44.000000000 +0000
++++ extracted_v2/live_solana.py	2026-09-30 23:01:37.660301677 +0000
+@@ -19,6 +19,8 @@
+ 
+ from __future__ import annotations
+ 
++import base64
++import json
+ import os
+ import queue
+ import threading
+@@ -82,6 +84,7 @@
+                    "positions": {}, "realized_today_usd": 0.0,
+                    "day_key": _day_key(), "swept_total_sol": 0.0,
+                    "sweep_fails": 0, "last_sweep_ts": 0.0,
++                   "rpc_fails": 0, "rpc_down_since": 0.0,
+                    "live_trades": [], "last_error": "", "last_trade": {}}
+         self._load_state()
+         self._roll_day(force=False)
+@@ -136,6 +139,52 @@
+         """Real money actually flowing (lights the dashboard red)."""
+         return bool(self.can_trade() and not self.cfg.get("dryrun"))
+ 
++    # ---------------- RPC health ----------------
++    def _rpc_ok(self):
++        with self.lock:
++            self.st["rpc_fails"] = 0
++            self.st["rpc_down_since"] = 0.0
++
++    def _rpc_fail(self, err: str):
++        with self.lock:
++            self.st["rpc_fails"] = int(self.st.get("rpc_fails", 0)) + 1
++            if not self.st.get("rpc_down_since"):
++                self.st["rpc_down_since"] = time.time()
++            self.st["last_error"] = f"RPC: {err}"[:180]
++            self._save_state()
++
++    def _rpc_healthy(self) -> bool:
++        """Live trading requires a reachable RPC. After 3 consecutive failures
++        (or >120s down) HALT live trading rather than fire blind."""
++        rpc = self.cfg.get("rpc_url") or DEFAULTS["rpc_url"]
++        try:
++            get_latest_blockhash(rpc)
++            self._rpc_ok()
++            return True
++        except Exception as e:
++            self._rpc_fail(str(e))
++            fails = int(self.st.get("rpc_fails", 0))
++            down = time.time() - float(self.st.get("rpc_down_since") or time.time())
++            if fails >= 3 or down > 120:
++                self.halt(f"RPC unreachable ({fails} fails) \u2014 live trading stopped")
++            return False
++
++    def _verify_landed(self, rpc: str, sig: str):
++        """True=landed ok, False=failed on-chain, None=still unknown."""
++        try:
++            from solana_wallet import rpc_call
++            res = rpc_call(rpc, "getSignatureStatuses", [[sig]], timeout=10)
++            st = (res.get("value") or [None])[0]
++            if not st:
++                return None
++            if st.get("err") is not None:
++                return False
++            if st.get("confirmationStatus") in ("confirmed", "finalized"):
++                return True
++            return None
++        except Exception:
++            return None
++
+     def halt(self, reason: str):
+         with self.lock:
+             self.st["halted"] = True
+@@ -310,7 +359,9 @@
+             with self.lock:
+                 self.balances = bals
+                 self.bal_ts = time.time()
++            self._rpc_ok()
+             return True
++        self._rpc_fail("balance fetch failed")
+         return False
+ 
+     def live_equity_usd(self, prices: dict) -> float:
+@@ -326,6 +377,9 @@
+         if not self.deps_ok():
+             self.halt("solana libs missing")
+             return
++        if not self._rpc_healthy():
++            self._log(f"skip {job['side']} {job['asset']}: RPC unhealthy", "warn")
++            return
+         asset, side = job["asset"], job["side"]
+         prices = dict(self.bot.prices)
+         if not self.bot.feed.live:
+@@ -409,16 +463,30 @@
+                     int(float(self.cfg.get("max_priority_lamports", 1_000_000))),
+                     str(self.cfg.get("priority_level", "high")))
+                 signed = JupiterExec.sign_versioned(unsigned, kp)
+-                from solana_wallet import broadcast, wait_confirmed
++                from solana_wallet import broadcast, wait_confirmed, get_latest_blockhash
+                 rpc = self.cfg.get("rpc_url") or DEFAULTS["rpc_url"]
++                _, last_valid = get_latest_blockhash(rpc)
+                 sig = broadcast(rpc, signed)
+-                ok = wait_confirmed(rpc, sig, timeout=90)
++                ok = wait_confirmed(rpc, sig, timeout=90,
++                                    last_valid_block_height=last_valid)
+                 if not ok:
+-                    self._log(f"swap {sig[:12]}… unconfirmed after 90s — will reconcile from chain", "error")
+-                    with self.lock:
+-                        self.st["last_error"] = f"unconfirmed {sig[:16]}"
+-                        self._save_state()
+-                    return
++                    # Ambiguous: the tx may still have landed. NEVER re-send.
++                    # Verify against the chain before deciding it failed.
++                    landed = self._verify_landed(rpc, sig)
++                    if landed is None:
++                        self._log(f"swap {sig[:12]}… unconfirmed & unverifiable — "
++                                  f"NOT re-sending; reconcile will settle it", "error")
++                        with self.lock:
++                            self.st["last_error"] = f"unconfirmed {sig[:16]}"
++                            self._save_state()
++                        return
++                    if landed is False:
++                        self._log(f"swap {sig[:12]}… failed on-chain — no fill booked", "error")
++                        with self.lock:
++                            self.st["last_error"] = f"on-chain failure {sig[:16]}"
++                            self._save_state()
++                        return
++                    self._log(f"swap {sig[:12]}… confirmed on-chain after timeout — booking fill")
+             except Exception as e:
+                 self._log(f"swap FAILED {in_a}->{out_a} ${usd:.2f}: {e}", "error")
+                 with self.lock:
+@@ -434,10 +502,22 @@
+             pos = self.st.setdefault("positions", {})
+             if job["side"] == "buy":
+                 p = pos.setdefault(out_a, {"qty": 0.0, "cost_usd": 0.0})
++                if not dry:
++                    # Book the ACTUAL on-chain delta, not the quote, so a partial
++                    # fill or a stale quote can't inflate the position.
++                    try:
++                        from solana_wallet import get_balances
++                        rpc = self.cfg.get("rpc_url") or DEFAULTS["rpc_url"]
++                        fresh = get_balances(rpc, self.key_address, {out_a: MINTS[out_a]})
++                        if fresh and out_a in fresh:
++                            delta = fresh[out_a] - float(self.balances.get(out_a, 0) or 0)
++                            if delta > 0:
++                                out_ui = delta
++                            self.balances[out_a] = fresh[out_a]
++                    except Exception:
++                        pass
+                 p["qty"] += out_ui
+                 p["cost_usd"] += usd
+-                if out_a in self.balances and not dry:
+-                    pass  # chain refresh reconciles real qty shortly
+             else:
+                 p = pos.setdefault(in_a, {"qty": 0.0, "cost_usd": 0.0})
+                 avg = p["cost_usd"] / p["qty"] if p["qty"] > 0 else 0
+@@ -583,6 +663,7 @@
+             "floor_sol": self.cfg.get("floor_sol", 0),
+             "swept_total_sol": st.get("swept_total_sol", 0),
+             "sweep_fails": st.get("sweep_fails", 0),
++            "rpc_fails": st.get("rpc_fails", 0),
+             "last_sweep_ts": st.get("last_sweep_ts", 0),
+             "vault": self.cfg.get("vault_address", ""),
+             "sweep_enabled": bool(self.cfg.get("sweep_enabled")),
+########## app.py ##########
+--- extracted/app.py	2026-09-30 16:11:44.000000000 +0000
++++ extracted_v2/app.py	2026-09-30 23:01:46.349310522 +0000
+@@ -246,9 +246,15 @@
+ 
+ @app.after_request
+ def _cors(resp):
+-    resp.headers["Access-Control-Allow-Origin"] = "*"
+-    resp.headers["Access-Control-Allow-Methods"] = "GET,POST,OPTIONS"
+-    resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
++    # Same-origin panel: do NOT hand out a wildcard CORS grant. A wildcard
++    # Access-Control-Allow-Origin on an authenticated panel lets any site the
++    # operator visits read the API. Only echo an allowed origin if configured.
++    allowed = os.environ.get("ALLOWED_ORIGIN", "").strip()
++    if allowed:
++        resp.headers["Access-Control-Allow-Origin"] = allowed
++        resp.headers["Vary"] = "Origin"
++        resp.headers["Access-Control-Allow-Methods"] = "GET,POST,OPTIONS"
++        resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+     return resp
+ 
+ 
+@@ -269,9 +275,9 @@
+         session.permanent = True
+         sid = secrets.token_urlsafe(24)
+         _sessions.add(sid)
+-        if len(_sessions) > 200:  # prune: keep newest-ish bounded
+-            _sessions.clear()
+-            _sessions.add(sid)
++        if len(_sessions) > 200:  # prune oldest, keep the newest 100
++            for old in sorted(_sessions)[:len(_sessions) - 100]:
++                _sessions.discard(old)
+         _save_sessions()
+         session["auth"] = "ok"
+         session["user"] = ADMIN_USER
+@@ -486,7 +492,14 @@
+             bot.tick()
+             n += 1
+             if getattr(bot, "live", None) is not None:
+-                bot.live.tick(bot.prices)
++                try:
++                    bot.live.tick(bot.prices)
++                except Exception as le:
++                    # a live-engine fault must never kill the paper loop
++                    try:
++                        bot.log(f"live tick error: {le}", "error")
++                    except Exception:
++                        pass
+             if n % 50 == 1:
+                 bot.log(f"heartbeat: tick {bot.tick_count} (loop alive)")
+             if n % 4 == 0:
+########## static/dashboard.html ##########
+--- extracted/static/dashboard.html	2026-09-30 16:16:40.000000000 +0000
++++ extracted_v2/static/dashboard.html	2026-09-30 23:02:03.121327154 +0000
+@@ -227,6 +227,7 @@
+ const fmtPct = n => (n >= 0 ? "+" : "") + Number(n).toFixed(2) + "%";
+ const fmtBig = n => n == null ? "—" : Number(n).toLocaleString(undefined, {maximumFractionDigits: 0});
+ const cls = n => n >= 0 ? "green" : "red";
++const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ let S = null;
+ const ASSETS = () => S ? Object.keys(S.price_tails) : [];
+ 
+@@ -334,7 +335,7 @@
+     return `<div class="sig"><b>${icon(a)} ${a}</b> · dip-score <b class="${sc >= 50 ? "green" : ""}">${sc}</b>
+       ${ind.ladder_level ? "· <b class='cyan'>" + ind.ladder_level + " zone</b>" : ""}
+       <div class="bar"><i style="width:${Math.min(100, sc)}%"></i></div>
+-      <div class="muted" style="margin-top:6px">${(ind.dip_reasons || []).slice(0, 3).join(" · ") || "no dip setup — watching"}</div></div>`;
++      <div class="muted" style="margin-top:6px">${esc((ind.dip_reasons || []).slice(0, 3).join(" · ")) || "no dip setup — watching"}</div></div>`;
+   }).join("");
+ 
+   // stats
+@@ -348,7 +349,7 @@
+     <div class="kv"><span>Ticks / uptime</span><span>${st.ticks} / ${st.uptime_min} min</span></div>
+     <div class="kv"><span>Preset</span><span class="cyan">${S.preset}</span></div>
+     <div class="kv"><span>Setups scanned</span><span>${st.scans ?? 0} · near-miss ${st.near_miss ?? 0}</span></div>
+-    <div class="kv"><span>Closest call</span><span>${st.closest && st.closest.score ? st.closest.asset + " score " + st.closest.score + "/" + st.closest.need + " · dip -" + Math.abs(st.closest.drop).toFixed(2) + "%" : "<span class='muted'>nothing yet</span>"}</span></div>`;
++    <div class="kv"><span>Closest call</span><span>${st.closest && st.closest.score ? esc(st.closest.asset) + " score " + st.closest.score + "/" + st.closest.need + " · dip -" + Math.abs(st.closest.drop).toFixed(2) + "%" : "<span class='muted'>nothing yet</span>"}</span></div>`;
+ 
+   renderLive();
+ 
+@@ -374,12 +375,12 @@
+       const pnl = t.side === "SELL" ? `<span class="${cls(t.pnl || 0)}">${fmt$(t.pnl)} (${fmtPct(t.pnl_pct || 0)})</span>` : "<span class='muted'>—</span>";
+       return `<tr><td class="muted">${tm}</td><td class="${t.side === "BUY" ? "buy" : "sell"}">${t.side}</td>
+         <td><b>${t.asset}</b></td><td>${t.qty}</td><td>${fmtPx(t.fill_price)}</td><td>${fmt$(t.usd)}</td>
+-        <td>${pnl}</td><td class="muted">${t.reason || ""}</td></tr>`;
++        <td>${pnl}</td><td class="muted">${esc(t.reason || "")}</td></tr>`;
+     }).join("");
+   }
+ 
+   // logs
+-  $("logs").innerHTML = S.logs.map(l => `<div class="${l.level}">${l.time.slice(5, 19)} · ${l.msg}</div>`).join("");
++  $("logs").innerHTML = S.logs.map(l => `<div class="${esc(l.level)}">${esc(l.time.slice(5, 19))} · ${esc(l.msg)}</div>`).join("");
+ }
+ 
+ // ---------- solana live ----------

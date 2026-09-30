@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0b0e14"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Server URL"
+            android:textColor="#8b93a7"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/setup_url"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:hint="http://YOUR-VPS-IP:8000"
+            android:inputType="textUri"
+            android:textColor="#e6e9f0"
+            android:textColorHint="#5b6478" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Username (from server .env)"
+            android:textColor="#8b93a7"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/setup_user"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:hint="admin"
+            android:inputType="text"
+            android:textColor="#e6e9f0"
+            android:textColorHint="#5b6478" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Password (from server .env)"
+            android:textColor="#8b93a7"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/setup_pass"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            android:hint="••••••••"
+            android:inputType="textPassword"
+            android:textColor="#e6e9f0"
+            android:textColorHint="#5b6478" />
+
+        <Button
+            android:id="@+id/setup_save"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Save securely" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Stored encrypted (Android Keystore) and never leaves this device. Tip: use a Tailscale https:// URL once your panel is behind Tailscale — then traffic is end-to-end encrypted."
+            android:textColor="#5b6478"
+            android:textSize="12sp" />
+    </LinearLayout>
+</ScrollView>

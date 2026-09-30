@@ -1,0 +1,203 @@
+{
+  "starting_cash": 500.0,
+  "assets": [
+    "SOL",
+    "WIF",
+    "JUP",
+    "BONK"
+  ],
+  "tick_interval_sec": 5,
+  "fee_rate": 0.001,
+  "slippage_rate": 0.0008,
+  "min_trade_usd": 5.0,
+  "max_position_pct": 0.4,
+  "max_total_invested_pct": 0.95,
+  "cooldown_sec": 60,
+  "max_trades_per_hour": 20,
+  "strategy_preset": "active",
+  "presets": {
+    "aggressive_growth": {
+      "description": "Max-gains path: bigger dip ladder, wider take-profit ladder, looser stops. Best for small $100 compounding.",
+      "dip_buy": {
+        "lookback_ticks": 24,
+        "dip_threshold_l1": 1.5,
+        "dip_threshold_l2": 3.0,
+        "dip_threshold_l3": 5.0,
+        "ladder_cash_pct": [
+          0.45,
+          0.55,
+          0.65
+        ],
+        "rsi_period": 14,
+        "min_dip_score": 50,
+        "bollinger_period": 20,
+        "bollinger_std": 2.0,
+        "falling_knife_guard_pct": 8.0
+      },
+      "climb_sell": {
+        "take_profit_ladder": [
+          3.0,
+          6.0,
+          10.0
+        ],
+        "sell_fraction_ladder": [
+          0.33,
+          0.34,
+          0.34
+        ],
+        "trailing_stop_pct": 2.0,
+        "trailing_activation_pct": 2.5,
+        "stop_loss_pct": 8.0,
+        "rsi_overbought": 70,
+        "min_profit_to_sell": 1.0
+      },
+      "risk": {
+        "daily_loss_halt_pct": 12.0,
+        "max_drawdown_halt_pct": 25.0,
+        "enable_halts": true
+      }
+    },
+    "balanced": {
+      "description": "Balanced risk/reward: moderate ladder, tighter stops.",
+      "dip_buy": {
+        "lookback_ticks": 24,
+        "dip_threshold_l1": 2.0,
+        "dip_threshold_l2": 4.0,
+        "dip_threshold_l3": 6.5,
+        "ladder_cash_pct": [
+          0.3,
+          0.4,
+          0.5
+        ],
+        "rsi_period": 14,
+        "min_dip_score": 58,
+        "bollinger_period": 20,
+        "bollinger_std": 2.0,
+        "falling_knife_guard_pct": 7.0
+      },
+      "climb_sell": {
+        "take_profit_ladder": [
+          2.5,
+          5.0,
+          8.0
+        ],
+        "sell_fraction_ladder": [
+          0.34,
+          0.33,
+          0.33
+        ],
+        "trailing_stop_pct": 1.5,
+        "trailing_activation_pct": 2.0,
+        "stop_loss_pct": 6.0,
+        "rsi_overbought": 68,
+        "min_profit_to_sell": 1.0
+      },
+      "risk": {
+        "daily_loss_halt_pct": 8.0,
+        "max_drawdown_halt_pct": 18.0,
+        "enable_halts": true
+      }
+    },
+    "active": {
+      "description": "Trades much more often: smaller dips qualify, lower score bar. More action, more fees \u2014 watch it closely.",
+      "dip_buy": {
+        "lookback_ticks": 24,
+        "dip_threshold_l1": 0.8,
+        "dip_threshold_l2": 1.8,
+        "dip_threshold_l3": 3.2,
+        "ladder_cash_pct": [
+          0.45,
+          0.55,
+          0.65
+        ],
+        "rsi_period": 14,
+        "min_dip_score": 40,
+        "bollinger_period": 20,
+        "bollinger_std": 2.0,
+        "falling_knife_guard_pct": 8.0
+      },
+      "climb_sell": {
+        "take_profit_ladder": [
+          2.0,
+          4.5,
+          8.0
+        ],
+        "sell_fraction_ladder": [
+          0.33,
+          0.34,
+          0.34
+        ],
+        "trailing_stop_pct": 1.8,
+        "trailing_activation_pct": 2.0,
+        "stop_loss_pct": 7.0,
+        "rsi_overbought": 70,
+        "min_profit_to_sell": 0.8
+      },
+      "risk": {
+        "daily_loss_halt_pct": 12.0,
+        "max_drawdown_halt_pct": 25.0,
+        "enable_halts": true
+      }
+    },
+    "conservative": {
+      "description": "Capital preservation: only deep dips, quick profits, tight stops.",
+      "dip_buy": {
+        "lookback_ticks": 30,
+        "dip_threshold_l1": 3.0,
+        "dip_threshold_l2": 5.0,
+        "dip_threshold_l3": 8.0,
+        "ladder_cash_pct": [
+          0.2,
+          0.3,
+          0.35
+        ],
+        "rsi_period": 14,
+        "min_dip_score": 65,
+        "bollinger_period": 20,
+        "bollinger_std": 2.0,
+        "falling_knife_guard_pct": 6.0
+      },
+      "climb_sell": {
+        "take_profit_ladder": [
+          2.0,
+          4.0,
+          6.0
+        ],
+        "sell_fraction_ladder": [
+          0.4,
+          0.35,
+          0.25
+        ],
+        "trailing_stop_pct": 1.2,
+        "trailing_activation_pct": 1.5,
+        "stop_loss_pct": 4.5,
+        "rsi_overbought": 65,
+        "min_profit_to_sell": 0.8
+      },
+      "risk": {
+        "daily_loss_halt_pct": 5.0,
+        "max_drawdown_halt_pct": 12.0,
+        "enable_halts": true
+      }
+    }
+  },
+  "live": {
+    "enabled": false,
+    "dryrun": true,
+    "max_trade_usd": 2.0,
+    "min_trade_usd": 1.0,
+    "max_daily_loss_usd": 10.0,
+    "slippage_bps": 100,
+    "price_guard_pct": 2.0,
+    "max_impact_pct": 1.0,
+    "vault_address": "",
+    "sweep_enabled": true,
+    "sweep_interval_min": 60,
+    "sweep_min_usd": 2.0,
+    "floor_sol": 0.0,
+    "gas_reserve_sol": 0.02,
+    "rpc_url": "https://api.mainnet-beta.solana.com",
+    "max_priority_lamports": 1000000,
+    "priority_level": "high"
+  }
+}

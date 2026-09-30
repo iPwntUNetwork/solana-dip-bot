@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HTTP is allowed so the app works against a plain http://VPS-IP:8000 panel.
+  Before real money: put the panel behind Tailscale (https) or Caddy + a domain,
+  switch the app's server URL to https://, and flip cleartextTrafficPermitted to false.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

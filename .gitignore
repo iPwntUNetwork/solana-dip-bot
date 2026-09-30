@@ -1,0 +1,58 @@
+# ---- Secrets & keys (NEVER commit) ----
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+id_rsa*
+keypair*.json
+wallet*.json
+*keypair*.json
+secrets.json
+
+# ---- Runtime state & data ----
+data/
+*.log
+*.csv
+state.json
+*.state
+.state-*.tmp
+*.sqlite
+*.db
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---- Android / Gradle ----
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+android-app/.idea/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# ---- Editors / OS ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp

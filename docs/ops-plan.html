@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solana Dip Bot — Ops Team Management Plan</title>
+<style>
+  :root{
+    --bg:#0a0e14;
+    --bg-2:#0f151f;
+    --panel:#121a26;
+    --panel-2:#16202e;
+    --line:#22303f;
+    --line-2:#2c3d50;
+    --txt:#e6edf5;
+    --muted:#8fa3b8;
+    --dim:#5f7288;
+    --green:#14f195;
+    --green-dim:#0fae6c;
+    --purple:#9945ff;
+    --amber:#ffb020;
+    --red:#ff5c5c;
+    --blue:#4aa8ff;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);
+    color:var(--txt);
+    font-family:var(--sans);
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--green);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ---------- layout ---------- */
+  .wrap{display:flex;max-width:1400px;margin:0 auto;gap:0}
+  .sidebar{
+    width:270px;flex:0 0 270px;
+    position:sticky;top:0;height:100vh;overflow-y:auto;
+    border-right:1px solid var(--line);
+    padding:28px 20px 40px;
+    background:var(--bg-2);
+  }
+  .main{flex:1;min-width:0;padding:0 0 80px}
+
+  /* ---------- sidebar ---------- */
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .brand .dot{width:11px;height:11px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green)}
+  .brand h1{font-size:15px;letter-spacing:.2px;font-weight:700}
+  .brand-sub{font-size:11px;color:var(--dim);font-family:var(--mono);margin-bottom:22px;letter-spacing:.4px}
+  .nav-label{font-size:10px;text-transform:uppercase;letter-spacing:1.4px;color:var(--dim);margin:20px 0 8px;font-weight:700}
+  .nav a{
+    display:block;font-size:13px;color:var(--muted);padding:6px 10px;border-radius:6px;
+    border-left:2px solid transparent;margin-bottom:1px;transition:.15s;
+  }
+  .nav a:hover{background:var(--panel);color:var(--txt);text-decoration:none}
+  .nav a.active{color:var(--green);border-left-color:var(--green);background:var(--panel)}
+
+  /* ---------- hero ---------- */
+  .hero{
+    padding:56px 56px 40px;
+    border-bottom:1px solid var(--line);
+    background:
+      radial-gradient(900px 300px at 12% -10%, rgba(20,241,149,.10), transparent 60%),
+      radial-gradient(700px 300px at 90% 0%, rgba(153,69,255,.10), transparent 60%);
+  }
+  .kicker{font-family:var(--mono);font-size:12px;color:var(--green);letter-spacing:2px;text-transform:uppercase;margin-bottom:14px}
+  .hero h2{font-size:38px;line-height:1.15;font-weight:800;letter-spacing:-.5px;max-width:820px}
+  .hero p.lead{color:var(--muted);font-size:16px;max-width:760px;margin-top:16px}
+  .hero-meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+  .chip{
+    font-family:var(--mono);font-size:11.5px;color:var(--muted);
+    border:1px solid var(--line-2);border-radius:999px;padding:5px 12px;background:var(--panel);
+  }
+  .chip b{color:var(--txt);font-weight:600}
+
+  /* ---------- sections ---------- */
+  section{padding:44px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:8px}
+  .sec-num{font-family:var(--mono);font-size:13px;color:var(--green);font-weight:700}
+  .sec-head h3{font-size:24px;font-weight:750;letter-spacing:-.3px}
+  .sec-desc{color:var(--muted);font-size:14.5px;max-width:820px;margin-bottom:26px}
+
+  /* ---------- cards ---------- */
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;
+    transition:.18s;
+  }
+  .card:hover{border-color:var(--line-2);transform:translateY(-2px)}
+  .card h4{font-size:15px;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+  .card .role-tag{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.5px;text-transform:uppercase;margin-bottom:10px}
+  .card p{font-size:13.5px;color:var(--muted)}
+  .card ul{margin:10px 0 0 0;padding-left:0;list-style:none}
+  .card ul li{font-size:13px;color:var(--muted);padding-left:16px;position:relative;margin-bottom:5px}
+  .card ul li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:var(--green-dim)}
+  .avatar{
+    width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:12px;font-weight:700;color:var(--bg);flex:0 0 30px;
+  }
+  .a-green{background:var(--green)}
+  .a-purple{background:var(--purple);color:#fff}
+  .a-blue{background:var(--blue)}
+  .a-amber{background:var(--amber)}
+  .a-red{background:var(--red);color:#fff}
+  .a-teal{background:#2ee6c8}
+
+  /* ---------- tables ---------- */
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
+  th{
+    text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--dim);
+    padding:12px 16px;background:var(--panel-2);border-bottom:1px solid var(--line);font-weight:700;
+  }
+  td{padding:12px 16px;border-bottom:1px solid var(--line);color:var(--muted);vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:rgba(255,255,255,.015)}
+  td b{color:var(--txt);font-weight:600}
+  .mono{font-family:var(--mono);font-size:12.5px}
+
+  /* ---------- badges ---------- */
+  .badge{display:inline-block;font-family:var(--mono);font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:6px;letter-spacing:.5px;white-space:nowrap}
+  .b-p0{background:rgba(255,92,92,.14);color:var(--red);border:1px solid rgba(255,92,92,.35)}
+  .b-p1{background:rgba(255,176,32,.13);color:var(--amber);border:1px solid rgba(255,176,32,.32)}
+  .b-p2{background:rgba(74,168,255,.13);color:var(--blue);border:1px solid rgba(74,168,255,.32)}
+  .b-sev1{background:rgba(255,92,92,.16);color:var(--red);border:1px solid rgba(255,92,92,.4)}
+  .b-sev2{background:rgba(255,176,32,.14);color:var(--amber);border:1px solid rgba(255,176,32,.35)}
+  .b-sev3{background:rgba(74,168,255,.13);color:var(--blue);border:1px solid rgba(74,168,255,.32)}
+  .b-sev4{background:rgba(143,163,184,.12);color:var(--muted);border:1px solid var(--line-2)}
+  .b-ok{background:rgba(20,241,149,.12);color:var(--green);border:1px solid rgba(20,241,149,.32)}
+
+  /* ---------- cadence ---------- */
+  .cadence{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .cad{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;position:relative;overflow:hidden}
+  .cad::before{content:"";position:absolute;top:0;left:0;right:0;height:3px}
+  .cad.d::before{background:var(--green)}
+  .cad.w::before{background:var(--blue)}
+  .cad.m::before{background:var(--purple)}
+  .cad.q::before{background:var(--amber)}
+  .cad h4{font-size:14px;margin-bottom:2px}
+  .cad .freq{font-family:var(--mono);font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+  .cad ul{list-style:none;padding:0}
+  .cad li{font-size:12.5px;color:var(--muted);padding-left:15px;position:relative;margin-bottom:7px;line-height:1.45}
+  .cad li::before{content:"›";position:absolute;left:0;color:var(--green);font-weight:700}
+
+  /* ---------- runbook flow ---------- */
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 26px}
+  .step{
+    font-family:var(--mono);font-size:12px;background:var(--panel);border:1px solid var(--line-2);
+    border-radius:8px;padding:8px 13px;color:var(--txt);
+  }
+  .step b{color:var(--green)}
+  .arrow{color:var(--dim);font-size:14px}
+
+  /* ---------- checklist ---------- */
+  .check-group{margin-bottom:26px}
+  .check-group h4{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:10px}
+  .check-list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .check-list li{
+    background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:11px 14px 11px 38px;
+    font-size:13px;color:var(--muted);position:relative;line-height:1.45;
+  }
+  .check-list li::before{
+    content:"";position:absolute;left:14px;top:14px;width:13px;height:13px;border-radius:4px;
+    border:1.5px solid var(--line-2);
+  }
+  .check-list li b{color:var(--txt);font-weight:600}
+
+  /* ---------- callout ---------- */
+  .callout{
+    border:1px solid var(--line-2);border-left:3px solid var(--green);border-radius:10px;
+    background:var(--panel);padding:18px 20px;margin-top:8px;
+  }
+  .callout.warn{border-left-color:var(--amber)}
+  .callout h4{font-size:14px;margin-bottom:6px}
+  .callout p{font-size:13.5px;color:var(--muted)}
+
+  .cta{
+    margin:0 56px 0;padding:30px;border-radius:14px;
+    background:linear-gradient(135deg, rgba(20,241,149,.10), rgba(153,69,255,.10));
+    border:1px solid var(--line-2);
+  }
+  .cta h3{font-size:20px;margin-bottom:8px}
+  .cta p{color:var(--muted);font-size:14px;max-width:760px}
+  .cta .req{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+
+  footer{padding:30px 56px;color:var(--dim);font-size:12px;border-top:1px solid var(--line)}
+  footer .disc{max-width:900px;line-height:1.6;margin-top:8px}
+
+  @media(max-width:1080px){
+    .sidebar{display:none}
+    .g3{grid-template-columns:repeat(2,1fr)}
+    .cadence{grid-template-columns:repeat(2,1fr)}
+  }
+  @media(max-width:720px){
+    .hero,section{padding-left:24px;padding-right:24px}
+    .cta{margin:0 24px}
+    .g2,.g3{grid-template-columns:1fr}
+    .cadence{grid-template-columns:1fr}
+    .check-list{grid-template-columns:1fr}
+    .hero h2{font-size:28px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="brand"><span class="dot"></span><h1>Dip Bot Ops</h1></div>
+    <div class="brand-sub">STANDING TEAM · v1.0</div>
+    <div class="nav-label">Plan</div>
+    <nav class="nav" id="nav">
+      <a href="#overview">Overview</a>
+      <a href="#team">Team &amp; Roles</a>
+      <a href="#raci">RACI Matrix</a>
+      <a href="#ownership">Day-to-Day Ownership</a>
+      <a href="#cadence">Maintenance Cadence</a>
+      <a href="#runbook">On-Call &amp; Incident Runbook</a>
+      <a href="#change">Change Management</a>
+      <a href="#checklist">Takeover Checklist</a>
+      <a href="#next">Next Step</a>
+    </nav>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+    <div class="hero">
+      <div class="kicker">Ongoing Management · Not a One-Off Review</div>
+      <h2>Solana Dip Bot — Standing Ops Team &amp; Management Plan</h2>
+      <p class="lead">A permanent team that owns the existing Python 3 codebase day-to-day: maintenance, monitoring, incident response, reliability tuning, security upkeep, risk-parameter management, and safe releases. This plan defines who owns what, the operating cadence, the incident runbook, and the change-management process for updating a live/paper-trading bot.</p>
+      <div class="hero-meta">
+        <span class="chip"><b>6</b> specialists</span>
+        <span class="chip">Mode: <b>ongoing ownership</b></span>
+        <span class="chip">Cadence: <b>daily → quarterly</b></span>
+        <span class="chip">Gate: <b>no change ships without CI + soak</b></span>
+      </div>
+    </div>
+
+    <!-- ---------- OVERVIEW ---------- -->
+    <section id="overview">
+      <div class="sec-head"><span class="sec-num">00</span><h3>Overview &amp; Operating Principles</h3></div>
+      <p class="sec-desc">The team treats the bot as a production financial system. Every change is gated, every incident is runbook-driven, and every risk parameter is evidence-backed. The owner (you) is the product owner and final approver for anything that changes live risk.</p>
+      <div class="grid g3">
+        <div class="card">
+          <h4>Safety first</h4>
+          <p>Capital preservation outranks uptime and P&amp;L. When in doubt, the bot halts — the kill switch is always one action away.</p>
+        </div>
+        <div class="card">
+          <h4>No blind changes</h4>
+          <p>Every code or parameter change passes CI, review, and a paper-trade soak before it touches live funds.</p>
+        </div>
+        <div class="card">
+          <h4>Observable by default</h4>
+          <p>If it isn't logged, metered, and alerted, it isn't managed. Monitoring is a prerequisite, not an afterthought.</p>
+        </div>
+        <div class="card">
+          <h4>Reversible</h4>
+          <p>Every deploy has a known-good tag and a tested rollback. State is reconciled on every restart.</p>
+        </div>
+        <div class="card">
+          <h4>Least privilege</h4>
+          <p>Keys and secrets are scoped, rotated, and never in the repo. Trading keys can't move funds out.</p>
+        </div>
+        <div class="card">
+          <h4>Evidence over opinion</h4>
+          <p>Strategy/risk changes require backtest + paper-trade evidence, not intuition.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- TEAM ---------- -->
+    <section id="team">
+      <div class="sec-head"><span class="sec-num">01</span><h3>Team &amp; Roles</h3></div>
+      <p class="sec-desc">Six specialists, each owning a domain end-to-end. The coordinator is the single point of contact and the release approver; domain owners are accountable for their area's health.</p>
+      <div class="grid g3">
+        <div class="card">
+          <h4><span class="avatar a-green">OC</span>Ops Coordinator</h4>
+          <div class="role-tag">Super Agent · Team lead</div>
+          <ul>
+            <li>Owns the backlog, priorities, and weekly ops review</li>
+            <li>Single point of contact for the owner</li>
+            <li>Approves releases; arbitrates cross-domain trade-offs</li>
+            <li>Owns the runbook and post-mortem process</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4><span class="avatar a-blue">CM</span>Code Maintainer</h4>
+          <div class="role-tag">Bug Analysis Agent · Python</div>
+          <ul>
+            <li>Owns the Python codebase: refactoring, bug fixes, tech debt</li>
+            <li>Reviews every PR for correctness &amp; async/threading safety</li>
+            <li>Manages dependency upgrades</li>
+            <li>Keeps architecture docs current</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4><span class="avatar a-teal">SRE</span>Reliability Engineer</h4>
+          <div class="role-tag">API Tester · Runtime</div>
+          <ul>
+            <li>RPC failover, retry &amp; confirmation logic, latency</li>
+            <li>Monitoring, alerting, dashboards</li>
+            <li>First responder on incidents</li>
+            <li>Performance &amp; reliability tuning</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4><span class="avatar a-red">SEC</span>Security Engineer</h4>
+          <div class="role-tag">Penetration Tester · Security</div>
+          <ul>
+            <li>Key handling &amp; secrets rotation</li>
+            <li>Dependency CVE scanning &amp; patching</li>
+            <li>RPC endpoint safety, access control</li>
+            <li>Incident forensics &amp; threat model</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4><span class="avatar a-amber">RISK</span>Strategy &amp; Risk Manager</h4>
+          <div class="role-tag">Finance Assistant · Risk</div>
+          <ul>
+            <li>Position sizing, SL/TP, exposure limits</li>
+            <li>Dip-detection logic tuning</li>
+            <li>Kill-switch policy &amp; drawdown limits</li>
+            <li>Backtest validation of parameter changes</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4><span class="avatar a-purple">QA</span>QA &amp; Release Engineer</h4>
+          <div class="role-tag">QA Tester · Testing</div>
+          <ul>
+            <li>Regression suite &amp; failure-mode simulation</li>
+            <li>Backtests &amp; paper-trade parity checks</li>
+            <li>Release gating &amp; deploy/rollback execution</li>
+            <li>Test coverage &amp; CI pipeline health</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- RACI ---------- -->
+    <section id="raci">
+      <div class="sec-head"><span class="sec-num">02</span><h3>RACI Matrix</h3></div>
+      <p class="sec-desc"><b>R</b>esponsible (does the work) · <b>A</b>ccountable (owns the outcome) · <b>C</b>onsulted · <b>I</b>nformed. The owner is Accountable for anything that changes live risk.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>Activity</th><th>Coord</th><th>Code</th><th>SRE</th><th>Sec</th><th>Risk</th><th>QA</th><th>Owner</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><b>Daily health check</b></td><td>A</td><td>I</td><td>R</td><td>I</td><td>C</td><td>I</td><td>I</td></tr>
+            <tr><td><b>Incident response (SEV1/2)</b></td><td>A</td><td>C</td><td>R</td><td>C</td><td>C</td><td>I</td><td>I</td></tr>
+            <tr><td><b>Code refactor / bug fix</b></td><td>A</td><td>R</td><td>C</td><td>C</td><td>I</td><td>C</td><td>I</td></tr>
+            <tr><td><b>Dependency patching</b></td><td>A</td><td>R</td><td>C</td><td>C</td><td>I</td><td>C</td><td>I</td></tr>
+            <tr><td><b>Secrets rotation</b></td><td>A</td><td>I</td><td>C</td><td>R</td><td>I</td><td>I</td><td>I</td></tr>
+            <tr><td><b>Risk-parameter change</b></td><td>A</td><td>I</td><td>I</td><td>C</td><td>R</td><td>C</td><td><b>A</b></td></tr>
+            <tr><td><b>Release / deploy</b></td><td>A</td><td>C</td><td>C</td><td>C</td><td>C</td><td>R</td><td>I</td></tr>
+            <tr><td><b>Kill-switch activation</b></td><td>A</td><td>I</td><td>R</td><td>I</td><td>C</td><td>I</td><td>I</td></tr>
+            <tr><td><b>Post-mortem</b></td><td>R</td><td>C</td><td>C</td><td>C</td><td>C</td><td>C</td><td>I</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ---------- OWNERSHIP ---------- -->
+    <section id="ownership">
+      <div class="sec-head"><span class="sec-num">03</span><h3>Day-to-Day Ownership Model</h3></div>
+      <p class="sec-desc">How the team actually runs the codebase between incidents — the working loop that keeps the bot healthy and the codebase improving.</p>
+      <div class="grid g2">
+        <div class="card">
+          <h4>Work intake &amp; triage</h4>
+          <ul>
+            <li>All work enters a single backlog (issues/tickets) — no ad-hoc edits to production</li>
+            <li>Coordinator triages daily: bug vs. improvement vs. risk change</li>
+            <li>Each item gets an owner, a priority, and a definition of done</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>Code ownership</h4>
+          <ul>
+            <li>Code Maintainer is the default reviewer for all Python changes</li>
+            <li>Domain owner must approve changes touching their area (SRE/Sec/Risk)</li>
+            <li>Two approvals required to merge to <span class="mono">main</span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>Runtime ownership</h4>
+          <ul>
+            <li>SRE owns the live process, monitoring, and alerting</li>
+            <li>State reconciliation runs on every start and on a schedule</li>
+            <li>Any anomaly opens an incident automatically</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>Risk ownership</h4>
+          <ul>
+            <li>Risk Manager owns all trading parameters and the kill switch</li>
+            <li>Parameter changes require backtest + paper-trade evidence</li>
+            <li>Owner signs off on any change to live exposure limits</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- CADENCE ---------- -->
+    <section id="cadence">
+      <div class="sec-head"><span class="sec-num">04</span><h3>Maintenance Cadence</h3></div>
+      <p class="sec-desc">A fixed rhythm of checks so nothing rots silently. Daily keeps it alive, weekly keeps it healthy, monthly keeps it secure, quarterly keeps it future-proof.</p>
+      <div class="cadence">
+        <div class="cad d">
+          <h4>Daily</h4>
+          <div class="freq">Every trading day</div>
+          <ul>
+            <li>Process alive + heartbeat + last-trade timestamp</li>
+            <li>Reconcile positions vs. on-chain state</li>
+            <li>Detect stuck / duplicate / failed transactions</li>
+            <li>RPC latency &amp; error-rate check</li>
+            <li>Review overnight alerts</li>
+            <li>Confirm kill switch armed &amp; reachable</li>
+          </ul>
+        </div>
+        <div class="cad w">
+          <h4>Weekly</h4>
+          <div class="freq">Ops review</div>
+          <ul>
+            <li>Incident &amp; ticket review with coordinator</li>
+            <li>Risk metrics: P&amp;L, drawdown, exposure, win rate</li>
+            <li>Dependency scan + non-breaking patches</li>
+            <li>Log review: slippage drift, fee spikes, anomalies</li>
+            <li>Backup verification (config, state, key metadata)</li>
+            <li>Paper-trade vs. live parity check</li>
+          </ul>
+        </div>
+        <div class="cad m">
+          <h4>Monthly</h4>
+          <div class="freq">Deep maintenance</div>
+          <ul>
+            <li>Full regression + backtest on latest code</li>
+            <li>Secrets rotation (RPC/API keys) per policy</li>
+            <li>Cost review: RPC plan, priority-fee spend</li>
+            <li>Strategy parameter review</li>
+            <li>Restore drill from backup</li>
+          </ul>
+        </div>
+        <div class="cad q">
+          <h4>Quarterly</h4>
+          <div class="freq">Strategic</div>
+          <ul>
+            <li>Threat-model refresh + security review</li>
+            <li>Major dependency upgrade window</li>
+            <li>Full disaster-recovery test</li>
+            <li>Post-mortem roll-up; runbook updates</li>
+            <li>Tech-debt &amp; refactor roadmap</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- RUNBOOK ---------- -->
+    <section id="runbook">
+      <div class="sec-head"><span class="sec-num">05</span><h3>On-Call &amp; Incident Runbook</h3></div>
+      <p class="sec-desc">Severity drives response time. The universal response loop is the same for every incident; the failure-mode table tells the responder exactly what to do.</p>
+
+      <div class="flow">
+        <span class="step"><b>1</b> Detect</span><span class="arrow">→</span>
+        <span class="step"><b>2</b> Triage / Severity</span><span class="arrow">→</span>
+        <span class="step"><b>3</b> Contain (kill switch / pause)</span><span class="arrow">→</span>
+        <span class="step"><b>4</b> Diagnose</span><span class="arrow">→</span>
+        <span class="step"><b>5</b> Remediate</span><span class="arrow">→</span>
+        <span class="step"><b>6</b> Verify</span><span class="arrow">→</span>
+        <span class="step"><b>7</b> Post-mortem</span>
+      </div>
+
+      <div class="tbl-wrap" style="margin-bottom:26px">
+        <table>
+          <thead><tr><th>Severity</th><th>Definition</th><th>Response</th><th>Owner</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge b-sev1">SEV1</span></td><td>Funds at risk, uncontrolled trading, key compromise, wrong-asset trade</td><td>Immediate page · kill switch first · owner notified now</td><td>SRE + Sec</td></tr>
+            <tr><td><span class="badge b-sev2">SEV2</span></td><td>Bot down, stuck position, repeated failed tx, RPC outage</td><td>Respond &lt; 15 min · contain · owner notified</td><td>SRE</td></tr>
+            <tr><td><span class="badge b-sev3">SEV3</span></td><td>Degraded: elevated latency, partial failures, missed signals</td><td>Respond same day · monitor · ticket</td><td>SRE / Code</td></tr>
+            <tr><td><span class="badge b-sev4">SEV4</span></td><td>Cosmetic, docs, non-urgent refactor</td><td>Backlog · normal cadence</td><td>Code</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 style="font-size:15px;margin-bottom:12px">Common failure modes &amp; immediate actions</h4>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Failure mode</th><th>Detection</th><th>Immediate action</th><th>Owner</th></tr></thead>
+          <tbody>
+            <tr><td><b>RPC endpoint down / rate-limited</b></td><td>Error rate spike, timeouts</td><td>Failover to backup RPC; alert; verify block height advancing</td><td>SRE</td></tr>
+            <tr><td><b>Failed transaction</b> (expired blockhash, slippage exceeded)</td><td>Tx error logs</td><td>Retry with fresh blockhash; widen slippage only within hard cap; else abort</td><td>SRE</td></tr>
+            <tr><td><b>Duplicate / double-send</b></td><td>Two fills for one signal</td><td>Idempotency key + on-chain reconcile; never blind-retry; flatten excess</td><td>SRE + Code</td></tr>
+            <tr><td><b>Stuck position (can't exit)</b></td><td>Position open beyond max hold</td><td>Manual exit path; escalate to Risk; consider market exit</td><td>Risk</td></tr>
+            <tr><td><b>Unexpected wallet outflow</b></td><td>Balance delta alert</td><td><span class="badge b-sev1">SEV1</span> kill switch; rotate keys; forensics</td><td>Sec</td></tr>
+            <tr><td><b>Crash mid-position</b></td><td>Process death, supervisor restart</td><td>Reconcile state on boot; resume or flatten per policy</td><td>SRE</td></tr>
+            <tr><td><b>Stale price feed / clock skew</b></td><td>Feed age &gt; threshold</td><td>Halt trading until feed fresh; alert</td><td>SRE</td></tr>
+            <tr><td><b>Priority-fee spike</b></td><td>Fee &gt; cap</td><td>Enforce cap; skip trade if uneconomic; alert</td><td>Risk</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn" style="margin-top:22px">
+        <h4>Escalation &amp; rollback</h4>
+        <p><b>Escalation:</b> on-call → coordinator → owner. Owner is notified immediately for SEV1/SEV2. <b>Rollback:</b> revert to the last known-good release tag, redeploy, reconcile state, verify, then paper-trade soak before resuming live. Every incident ends with a written post-mortem and a runbook update.</p>
+      </div>
+    </section>
+
+    <!-- ---------- CHANGE MGMT ---------- -->
+    <section id="change">
+      <div class="sec-head"><span class="sec-num">06</span><h3>Change Management</h3></div>
+      <p class="sec-desc">The only path a change takes to production. Nothing skips the gates; the emergency path is faster but still reviewed and post-mortemed.</p>
+
+      <div class="flow">
+        <span class="step"><b>1</b> Issue</span><span class="arrow">→</span>
+        <span class="step"><b>2</b> Branch</span><span class="arrow">→</span>
+        <span class="step"><b>3</b> PR</span><span class="arrow">→</span>
+        <span class="step"><b>4</b> CI gates</span><span class="arrow">→</span>
+        <span class="step"><b>5</b> Review ×2</span><span class="arrow">→</span>
+        <span class="step"><b>6</b> Paper soak</span><span class="arrow">→</span>
+        <span class="step"><b>7</b> Canary</span><span class="arrow">→</span>
+        <span class="step"><b>8</b> Full deploy</span><span class="arrow">→</span>
+        <span class="step"><b>9</b> Monitor</span><span class="arrow">→</span>
+        <span class="step"><b>10</b> Tag release</span>
+      </div>
+
+      <div class="grid g2">
+        <div class="card">
+          <h4>CI gates (must all pass)</h4>
+          <ul>
+            <li>Lint — <span class="mono">ruff</span></li>
+            <li>Type check — <span class="mono">mypy</span></li>
+            <li>Unit tests — <span class="mono">pytest</span></li>
+            <li>Integration tests on devnet</li>
+            <li>Security scan — <span class="mono">pip-audit</span>, <span class="mono">bandit</span></li>
+            <li>Secret scan — <span class="mono">gitleaks</span> (full history)</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>Branching &amp; releases</h4>
+          <ul>
+            <li><span class="mono">main</span> = production, protected, no direct pushes</li>
+            <li>Feature branches → PR → squash merge</li>
+            <li>Every release tagged <span class="mono">vX.Y.Z</span> (rollback target)</li>
+            <li>Semantic versioning; changelog per release</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>Progressive rollout</h4>
+          <ul>
+            <li><b>Paper soak:</b> run new build in paper mode ≥ 24h, compare signals vs. live</li>
+            <li><b>Canary:</b> deploy with reduced position size, watch for N trades</li>
+            <li><b>Full:</b> restore normal sizing after canary is clean</li>
+            <li>Rollback tag ready before every deploy</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>Emergency hotfix path</h4>
+          <ul>
+            <li>Coordinator + Security approve (2-person rule)</li>
+            <li>Minimal diff, tests for the specific fix</li>
+            <li>Deploy, verify, then mandatory post-mortem within 48h</li>
+            <li>Change-freeze windows during high volatility / network upgrades</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- CHECKLIST ---------- -->
+    <section id="checklist">
+      <div class="sec-head"><span class="sec-num">07</span><h3>Prioritized Takeover Checklist</h3></div>
+      <p class="sec-desc">What the team audits first when it takes over the codebase. <b>P0</b> must be closed before any live capital; <b>P1</b> within the first two weeks; <b>P2</b> in the first month+.</p>
+
+      <div class="check-group">
+        <h4><span class="badge b-p0">P0</span> Blockers — before live funds</h4>
+        <ul class="check-list">
+          <li><b>No secrets in repo</b> — full-history secret scan (gitleaks)</li>
+          <li><b>Key handling verified</b> — never logged, never in memory dumps, env/secret-manager only</li>
+          <li><b>Kill switch</b> exists, tested, and reachable in one action</li>
+          <li><b>Idempotent order submission</b> — no double-send on retry</li>
+          <li><b>Slippage &amp; priority-fee hard caps</b> enforced in code</li>
+          <li><b>Position / exposure limits</b> enforced, not just configured</li>
+          <li><b>Crash recovery</b> — state reconciliation on restart</li>
+          <li><b>RPC failover</b> configured with health checks</li>
+          <li><b>Backups</b> of config, state, and key metadata verified</li>
+          <li><b>Monitoring &amp; alerting</b> live for the failure modes above</li>
+        </ul>
+      </div>
+
+      <div class="check-group">
+        <h4><span class="badge b-p1">P1</span> First two weeks</h4>
+        <ul class="check-list">
+          <li><b>Regression + backtest suite</b> green on current code</li>
+          <li><b>Paper-trade parity</b> validated against live behavior</li>
+          <li><b>Dependency CVE scan</b> + patch plan</li>
+          <li><b>Secrets rotation policy</b> + schedule defined</li>
+          <li><b>Runbook + on-call rotation</b> documented</li>
+          <li><b>CI/CD pipeline</b> with all gates wired</li>
+          <li><b>Structured logging &amp; metrics</b> in place</li>
+          <li><b>Failure-mode simulation</b> tests written</li>
+        </ul>
+      </div>
+
+      <div class="check-group">
+        <h4><span class="badge b-p2">P2</span> First month+</h4>
+        <ul class="check-list">
+          <li><b>Refactor hotspots</b> and reduce tech debt</li>
+          <li><b>Latency optimization</b> (signal → order path)</li>
+          <li><b>Cost optimization</b> — RPC plan &amp; fee spend</li>
+          <li><b>Strategy parameter tuning</b> with backtest evidence</li>
+          <li><b>Disaster-recovery drill</b> executed</li>
+          <li><b>Architecture documentation</b> current</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ---------- NEXT ---------- -->
+    <section id="next" style="border-bottom:none">
+      <div class="sec-head"><span class="sec-num">08</span><h3>Next Step — Grant Access</h3></div>
+      <p class="sec-desc">To take over management, the team needs read access to the codebase and its operational context. Send any of the following and the P0 audit starts immediately.</p>
+      <div class="cta">
+        <h3>What to send</h3>
+        <p>A Git repo URL is best (lets us scan full history for leaked secrets). Otherwise a <span class="mono">.zip</span>/<span class="mono">.tar.gz</span> or the key files. Also useful: <span class="mono">requirements.txt</span>, <span class="mono">.env.example</span> (never the real <span class="mono">.env</span>), existing tests/backtests, and which DEX + RPC provider you use.</p>
+        <div class="req">
+          <span class="chip">Git repo URL</span>
+          <span class="chip">or source archive</span>
+          <span class="chip">requirements.txt</span>
+          <span class="chip">.env.example</span>
+          <span class="chip">tests / backtests</span>
+          <span class="chip">DEX + RPC provider</span>
+        </div>
+        <div class="callout warn" style="margin-top:18px">
+          <h4>⚠️ Never send real secrets</h4>
+          <p>Do not paste real private keys, seed phrases, or live API keys. The team only needs to see <i>how</i> keys are handled — not the keys themselves.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div>Solana Dip Bot Ops Team · Management Plan v1.0 · Prepared for tonyversace101</div>
+      <div class="disc"><b>Disclaimer:</b> As an AI Agent, I cannot provide legally protected, personalized investment advice. This analysis is for informational purposes only and does not constitute investment advice or recommendations. Consult a licensed financial advisor before making investment decisions.</div>
+    </footer>
+  </main>
+</div>
+
+<script>
+  (function(){
+    var links = Array.prototype.slice.call(document.querySelectorAll('#nav a'));
+    var sections = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+    function onScroll(){
+      var pos = window.scrollY + 120;
+      var idx = 0;
+      for (var i = 0; i < sections.length; i++){
+        if (sections[i] && sections[i].offsetTop <= pos) idx = i;
+      }
+      links.forEach(function(a, i){ a.classList.toggle('active', i === idx); });
+    }
+    window.addEventListener('scroll', onScroll, {passive:true});
+    onScroll();
+  })();
+</script>
+</body>
+</html>

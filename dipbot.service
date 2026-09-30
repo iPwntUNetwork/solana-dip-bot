@@ -1,0 +1,16 @@
+[Unit]
+Description=Crypto Dip-Bot (Solana paper + live trading)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__WORKDIR__
+ExecStart=__WORKDIR__/.venv/bin/python __WORKDIR__/app.py
+Restart=always
+RestartSec=5
+Environment=PORT=62500
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DipBot" parent="Theme.AppCompat.DayNight.DarkActionBar">
+        <item name="colorPrimary">#1d4ed8</item>
+        <item name="colorPrimaryDark">#11161f</item>
+        <item name="colorAccent">#7dd3fc</item>
+        <item name="android:windowBackground">#0b0e14</item>
+    </style>
+</resources>

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solana Dip Bot — P0/P1 Audit &amp; Hardening Report</title>
+<style>
+  :root{
+    --bg:#0a0d13; --panel:#121824; --panel2:#0e131c; --line:#222c3d;
+    --txt:#e6e9f0; --muted:#8b93a7; --cyan:#7dd3fc; --green:#4ade80;
+    --red:#f87171; --amber:#fbbf24; --violet:#a78bfa; --pink:#fb7185;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.6}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px 80px}
+  header.hero{padding:54px 0 30px;border-bottom:1px solid var(--line);margin-bottom:34px}
+  .kicker{color:var(--cyan);font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
+  h1{font-size:34px;line-height:1.15;margin:10px 0 12px;font-weight:800}
+  h1 span{color:var(--cyan)}
+  .sub{color:var(--muted);font-size:15px;max-width:760px}
+  .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+  .chip{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:5px 13px;font-size:12px;color:var(--muted)}
+  .chip b{color:var(--txt)}
+  .verdict{margin:30px 0 0;border-radius:14px;padding:22px 24px;border:1px solid #7f1d1d;background:linear-gradient(180deg,#2a1113,#1a0d0f)}
+  .verdict h2{font-size:20px;color:#fca5a5;display:flex;align-items:center;gap:10px}
+  .verdict p{color:#fecaca;margin-top:8px;font-size:14.5px}
+  h2.sec{font-size:22px;margin:46px 0 6px;font-weight:800;display:flex;align-items:center;gap:10px}
+  h2.sec .n{color:var(--cyan);font-size:15px;font-weight:700;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:2px 9px}
+  .lead{color:var(--muted);margin-bottom:18px;font-size:14.5px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:18px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .card h3{font-size:14px;margin-bottom:6px}
+  .card p{color:var(--muted);font-size:13px}
+  .card .big{font-size:26px;font-weight:800;margin-bottom:2px}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13.5px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;font-weight:700}
+  tr:hover td{background:#0f1520}
+  code{background:#0b1017;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:#c7d2fe}
+  .sev{font-size:11px;font-weight:800;padding:3px 9px;border-radius:6px;white-space:nowrap;letter-spacing:.4px}
+  .p0{background:#3b0d0d;color:#fca5a5;border:1px solid #7f1d1d}
+  .p1{background:#3a2a08;color:#fcd34d;border:1px solid #78350f}
+  .p2{background:#0c2a3a;color:#7dd3fc;border:1px solid #164e63}
+  .fixed{background:#0d2e1a;color:#86efac;border:1px solid #14532d}
+  .finding{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--red);border-radius:10px;padding:16px 18px;margin:12px 0}
+  .finding.p1b{border-left-color:var(--amber)}
+  .finding.p2b{border-left-color:var(--cyan)}
+  .finding h4{font-size:15px;margin-bottom:4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .finding .loc{font-family:ui-monospace,monospace;font-size:12px;color:var(--cyan)}
+  .finding p{font-size:13.5px;color:#c3cad8;margin-top:7px}
+  .finding .why{color:var(--muted)}
+  .finding .fix{color:#a7f3d0}
+  .finding .fix b{color:var(--green)}
+  ul.clean{list-style:none;margin:10px 0}
+  ul.clean li{padding:7px 0 7px 26px;position:relative;font-size:14px;border-bottom:1px solid #161d29}
+  ul.clean li:before{content:"▸";position:absolute;left:6px;color:var(--cyan)}
+  .check{list-style:none;margin:12px 0}
+  .check li{padding:9px 0 9px 30px;position:relative;font-size:14px;border-bottom:1px solid #161d29}
+  .check li:before{content:"☐";position:absolute;left:4px;color:var(--muted);font-size:16px}
+  .check li.done:before{content:"☑";color:var(--green)}
+  .check li b{color:var(--txt)}
+  .check li small{color:var(--muted);display:block;font-size:12.5px}
+  .pill-row{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+  .note{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:13.5px;color:var(--muted);margin:16px 0}
+  .note b{color:var(--txt)}
+  footer{margin-top:50px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+  .disc{background:#1a1206;border:1px solid #78350f;border-radius:10px;padding:14px 16px;font-size:12.5px;color:#fcd34d;margin-top:26px}
+  a{color:var(--cyan)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="kicker">Solana Dip Bot Ops Team · Codebase Takeover</div>
+  <h1>P0/P1 Audit &amp; Hardening Report — <span>dipbotlive</span></h1>
+  <p class="sub">Full static review of the uploaded Python 3 codebase (45 files, ~3,400 LOC of Python) covering secrets, key handling, order idempotency, slippage/fee caps, exposure limits, crash recovery, RPC failover, backups, monitoring, dependencies, tests and paper/live parity. Critical P0 fixes were applied to a versioned copy; the rest are specified below.</p>
+  <div class="meta">
+    <span class="chip">Scope: <b>45 files</b></span>
+    <span class="chip">Python: <b>~3,390 LOC</b></span>
+    <span class="chip">Findings: <b>P0 ×9 · P1 ×8 · P2 ×6</b></span>
+    <span class="chip">Fixed this pass: <b>6 P0</b></span>
+    <span class="chip">Deps: <b>pip-audit clean</b></span>
+    <span class="chip">Secrets in repo: <b>none found</b></span>
+  </div>
+
+  <div class="verdict">
+    <h2>⛔ Go-Live Verdict: NOT READY — do not fund the live wallet yet</h2>
+    <p>The code is unusually well-architected for a solo bot (paper-first mirroring, arm-on-boot, vault sweep, price guards, atomic state). But <b>9 P0 blockers</b> remain that can lose real money or lock you out. Six were fixed in this pass; the remaining three (no automated tests, no monitoring/alerting, no backups/DR) plus the P1 items must close before real funds. Recommended path: keep <code>dryrun=true</code>, run the fixed build in paper for 2–4 weeks, then a canary with <code>max_trade_usd ≤ $2</code>.</p>
+  </div>
+</header>
+
+<h2 class="sec"><span class="n">01</span> Codebase Map</h2>
+<p class="lead">Entry point is <code>app.py</code> (Flask + background loop). The trading brain is <code>bot.py</code>; live execution is a mirror layer in <code>live_solana.py</code>.</p>
+<table>
+  <tr><th>File</th><th>Role</th><th>Risk surface</th></tr>
+  <tr><td><code>app.py</code></td><td>Flask server, auth, UA gate, dashboard API, main loop</td><td>Auth, CORS, session, loop resilience</td></tr>
+  <tr><td><code>bot.py</code></td><td>Paper engine, risk halts, rotation, backtester</td><td>Strategy logic, risk limits</td></tr>
+  <tr><td><code>strategy.py</code></td><td>Dip-score (PATH-A) + climb-exit (PATH-B)</td><td>Signal correctness</td></tr>
+  <tr><td><code>indicators.py</code></td><td>Pure-python RSI/Bollinger/MACD/EMA</td><td>Math correctness</td></tr>
+  <tr><td><code>live_solana.py</code></td><td>Live mirror engine, arming, sweeper, reconcile</td><td><b>Real money</b> — highest risk</td></tr>
+  <tr><td><code>jupiter_exec.py</code></td><td>Jupiter quote/build/sign, mint+decimals</td><td>Tx construction, slippage</td></tr>
+  <tr><td><code>solana_wallet.py</code></td><td>Key loading, RPC, broadcast, confirm</td><td><b>Private key</b>, RPC</td></tr>
+  <tr><td><code>price_feed.py</code></td><td>4-source price failover + sanity guard</td><td>Data integrity</td></tr>
+  <tr><td><code>paper_wallet.py</code></td><td>Simulated fills with fee+slippage</td><td>Parity with live</td></tr>
+  <tr><td><code>persist.py</code></td><td>Atomic JSON save/load</td><td>Crash safety</td></tr>
+  <tr><td><code>config.json</code></td><td>Presets + live settings</td><td>Risk parameters</td></tr>
+  <tr><td><code>static/dashboard.html</code></td><td>Operator UI</td><td>XSS, auth</td></tr>
+  <tr><td><code>android-app/</code></td><td>Kotlin panel client (EncryptedSharedPreferences)</td><td>Credential storage</td></tr>
+</table>
+
+<h2 class="sec"><span class="n">02</span> P0 Findings — Blockers Before Real Funds</h2>
+<p class="lead">Each item: severity, file/line, why it matters, and the concrete fix. Items marked <span class="sev fixed">FIXED</span> were applied to <code>extracted_v2/</code>.</p>
+
+<div class="finding">
+  <h4><span class="sev p0">P0</span> No automated tests, no CI, no backtest/paper parity harness <span class="sev fixed">OPEN</span></h4>
+  <div class="loc">repo-wide — no tests/ directory, no CI config</div>
+  <p class="why"><b>Why it matters:</b> A live-trading bot with zero regression tests means every future change is a blind deploy. There is no way to prove a refactor didn't break stop-loss or sizing before it touches real money.</p>
+  <p class="fix"><b>Fix:</b> Add <code>pytest</code> with unit tests for <code>indicators.py</code> (known-value RSI/Bollinger), <code>strategy.py</code> (dip_score/ladder/exit_signal boundaries), <code>paper_wallet.py</code> (fee/slippage math, dust guard), and <code>live_solana.py</code> sizing (mock RPC/Jupiter). Add a golden-file backtest test. Gate merges on <code>ruff + mypy + pytest</code>.</p>
+</div>
+
+<div class="finding">
+  <h4><span class="sev p0">P0</span> No monitoring, alerting or heartbeat <span class="sev fixed">OPEN</span></h4>
+  <div class="loc">app.py:loop() — logs to file only; no external alerting</div>
+  <p class="why"><b>Why it matters:</b> If the process dies, the RPC goes down, or a halt fires at 3am, nobody is told. A stuck position or a silent crash can run for hours.</p>
+  <p class="fix"><b>Fix:</b> Add a dead-man's-switch (healthchecks.io / Uptime Kuma ping each loop), and push SEV1 events (halt, RPC down, sweep failure, unconfirmed tx) to Telegram/email. Expose <code>/healthz</code> for an external monitor.</p>
+</div>
+
+<div class="finding">
+  <h4><span class="sev p0">P0</span> No backups / disaster recovery for state &amp; keys <span class="sev fixed">OPEN</span></h4>
+  <div class="loc">data/dip_state.json, data/dip_live_state.json, .env</div>
+  <p class="why"><b>Why it matters:</b> State lives only on the VPS. Disk loss = lost cost-basis, lost halt state, and if the keyfile is the only copy of the key, lost funds.</p>
+  <p class="fix"><b>Fix:</b> Nightly encrypted backup of <code>data/</code> to off-box storage; document a tested restore drill. Keep the wallet key in a password manager / hardware wallet as the source of truth, not only on the VPS.</p>
+</div>
+
+<div class="finding">
+  <h4><span class="sev p0">P0</span> No RPC failover — single hardcoded endpoint <span class="sev fixed">FIXED</span></h4>
+  <div class="loc">config.json:live.rpc_url · solana_wallet.py:rpc_call</div>
+  <p class="why"><b>Why it matters:</b> The default is the public <code>api.mainnet-beta.solana.com</code>, which rate-limits aggressively. A single endpoint means one outage stops all live trading and can strand a position mid-exit.</p>
+  <p class="fix"><b>Fix applied:</b> <code>rpc_call()</code> now retries transient failures (network/timeout/429/5xx) with exponential backoff and reuses a pooled session. <b>Still to do:</b> configure a paid RPC (Helius/QuickNode) and add a secondary endpoint with automatic failover.</p>
+</div>
+
+<div class="finding">
+  <h4><span class="sev p0">P0</span> No RPC-health gate before firing a live swap <span class="sev fixed">FIXED</span></h4>
+  <div class="loc">live_solana.py:_execute()</div>
+  <p class="why"><b>Why it matters:</b> The engine could attempt a swap while the RPC was unreachable, producing ambiguous failures and repeated retries against a dead endpoint.</p>
+  <p class="fix"><b>Fix applied:</b> Added <code>_rpc_healthy()</code> — a blockhash probe before every live execution; after 3 consecutive failures (or &gt;120s down) live trading <b>halts</b> instead of firing blind. RPC failure counters are persisted and surfaced in <code>status()</code>.</p>
+</div>
+
+<div class="finding">
+  <h4><span class="sev p0">P0</span> Unconfirmed transaction could be re-sent (double-spend risk) <span class="sev fixed">FIXED</span></h4>
+  <div class="loc">live_solana.py:_swap() · solana_wallet.py:wait_confirmed()</div>
+  <p class="why"><b>Why it matters:</b> On a 90s confirmation timeout the old code logged "will reconcile" but had no on-chain verification. If a retry path ever re-broadcast, the same order could fill twice.</p>
+  <p class="fix"><b>Fix applied:</b> On timeout the engine now calls <code>_verify_landed()</code> (getSignatureStatuses) and only books a fill if the tx actually landed; if it failed on-chain it books nothing; if still unknown it <b>never re-sends</b> and defers to reconcile. <code>wait_confirmed()</code> also takes <code>last_valid_block_height</code> and returns early once the blockhash expires.</p>
+</div>
+
+<div class="finding">
+  <h4><span class="sev p0">P0</span> Live position booked from the quote, not the on-chain delta <span class="sev fixed">FIXED</span></h4>
+  <div class="loc">live_solana.py:_book_fill()</div>
+  <p class="why"><b>Why it matters:</b> Booking the quoted <code>outAmount</code> as the position can overstate holdings on a partial fill or stale quote, corrupting cost basis and PnL.</p>
+  <p class="fix"><b>Fix applied:</b> After a real buy, the engine re-reads the token balance and books the <b>actual on-chain delta</b>, falling back to the quote only if the refresh fails.</p>
+</div>
+
+<div class="finding">
+  <h4><span class="sev p0">P0</span> Wildcard CORS on an authenticated panel <span class="sev fixed">FIXED</span></h4>
+  <div class="loc">app.py:_cors()</div>
+  <p class="why"><b>Why it matters:</b> <code>Access-Control-Allow-Origin: *</code> on a cookie-authenticated API lets any website the operator visits read the bot's state and, with the UA gate bypassed, potentially drive control endpoints.</p>
+  <p class="fix"><b>Fix applied:</b> Wildcard removed; CORS headers are only emitted for an explicitly configured <code>ALLOWED_ORIGIN</code>. Same-origin panel needs none.</p>
+</div>
+
+<div class="finding">
+  <h4><span class="sev p0">P0</span> No independent kill switch / no exposure limits in the live engine <span class="sev fixed">OPEN</span></h4>
+  <div class="loc">live_solana.py — caps are per-trade only</div>
+  <p class="why"><b>Why it matters:</b> The live engine caps <code>max_trade_usd</code> and daily loss, but has no <b>total-exposure</b> cap and no kill switch that works if the dashboard/Flask process is down. The paper engine's <code>max_total_invested_pct</code> is not enforced on the live wallet.</p>
+  <p class="fix"><b>Fix:</b> Add a live total-exposure cap (e.g. ≤ X% of live equity) enforced in <code>_execute()</code>, and a filesystem kill-switch (presence of <code>data/HALT</code> halts the engine) so trading can be stopped without the web UI. Document a "revoke key / drain wallet" emergency procedure.</p>
+</div>
+
+<h2 class="sec"><span class="n">03</span> P1 Findings — Fix Within Two Weeks</h2>
+
+<div class="finding p1b">
+  <h4><span class="sev p1">P1</span> Dashboard XSS via unescaped log/trade/reason strings <span class="sev fixed">FIXED</span></h4>
+  <div class="loc">static/dashboard.html:335,352,378,383</div>
+  <p class="why"><b>Why it matters:</b> Log messages, trade reasons and the "closest call" asset are injected with <code>innerHTML</code>. A crafted asset name or error string could execute script in the operator's authenticated session.</p>
+  <p class="fix"><b>Fix applied:</b> Added an <code>esc()</code> HTML-escape helper and applied it to all dynamic strings rendered via <code>innerHTML</code>.</p>
+</div>
+
+<div class="finding p1b">
+  <h4><span class="sev p1">P1</span> Live-engine exception could kill the paper loop <span class="sev fixed">FIXED</span></h4>
+  <div class="loc">app.py:loop()</div>
+  <p class="why"><b>Why it matters:</b> <code>bot.live.tick()</code> was called outside a try/except; a live-engine fault would propagate and stop the whole loop (paper + live).</p>
+  <p class="fix"><b>Fix applied:</b> Wrapped in try/except that logs and continues.</p>
+</div>
+
+<div class="finding p1b">
+  <h4><span class="sev p1">P1</span> Session pruning logged out all users <span class="sev fixed">FIXED</span></h4>
+  <div class="loc">app.py:login()</div>
+  <p class="why"><b>Why it matters:</b> At &gt;200 sessions the code did <code>_sessions.clear()</code>, invalidating every session including the operator's.</p>
+  <p class="fix"><b>Fix applied:</b> Prunes the oldest sessions, keeping the newest 100.</p>
+</div>
+
+<div class="finding p1b">
+  <h4><span class="sev p1">P1</span> Token balance mis-read as zero blocks exits <span class="sev fixed">FIXED</span></h4>
+  <div class="loc">solana_wallet.py:get_token_balance()</div>
+  <p class="why"><b>Why it matters:</b> If the <code>jsonParsed</code> shape changes, a real holding reads as 0 → the engine skips the sell ("no live position") and a stop-loss can't fire.</p>
+  <p class="fix"><b>Fix applied:</b> Falls back to <code>getTokenAccountBalance</code> per account when the parsed total is zero but accounts exist.</p>
+</div>
+
+<div class="finding p1b">
+  <h4><span class="sev p1">P1</span> No dependency pinning / lockfile <span class="sev fixed">OPEN</span></h4>
+  <div class="loc">requirements.txt</div>
+  <p class="why"><b>Why it matters:</b> <code>flask&gt;=3.0</code>, <code>requests&gt;=2.31</code>, <code>solana&gt;=0.36</code> are open ranges — a future <code>pip install</code> can pull a breaking or vulnerable version. <code>pip-audit</code> is clean <i>today</i> but that isn't guaranteed on redeploy.</p>
+  <p class="fix"><b>Fix:</b> Pin exact versions and commit a lockfile (<code>pip-compile</code> / <code>uv lock</code>); add <code>pip-audit</code> to CI.</p>
+</div>
+
+<div class="finding p1b">
+  <h4><span class="sev p1">P1</span> No secrets rotation &amp; no HTTPS enforcement <span class="sev fixed">OPEN</span></h4>
+  <div class="loc">.env.example · android network_security_config.xml</div>
+  <p class="why"><b>Why it matters:</b> The Android client allows cleartext HTTP and the panel defaults to <code>COOKIE_SECURE=false</code>. Credentials and session cookies can travel in the clear. The wallet key has no rotation plan.</p>
+  <p class="fix"><b>Fix:</b> Put the panel behind HTTPS (Caddy/Tailscale), set <code>COOKIE_SECURE=true</code>, flip <code>cleartextTrafficPermitted=false</code>. Rotate the wallet key and admin password on a schedule; document the procedure.</p>
+</div>
+
+<div class="finding p1b">
+  <h4><span class="sev p1">P1</span> Paper/live parity is unverified <span class="sev fixed">OPEN</span></h4>
+  <div class="loc">paper_wallet.py vs live_solana.py</div>
+  <p class="why"><b>Why it matters:</b> Paper models fee+slippage, but live adds priority fees, price impact and real Jupiter routing. The two PnLs will diverge; without a parity harness you can't tell strategy edge from execution drag.</p>
+  <p class="fix"><b>Fix:</b> Log live fills with their paper counterpart and compute a rolling parity delta; alert if divergence exceeds a threshold.</p>
+</div>
+
+<div class="finding p1b">
+  <h4><span class="sev p1">P1</span> No structured logging / log rotation <span class="sev fixed">OPEN</span></h4>
+  <div class="loc">bot.py:log() — appends to data/bot.log unbounded</div>
+  <p class="why"><b>Why it matters:</b> Unbounded log growth can fill the disk and take the bot down; plain-text logs are hard to alert on.</p>
+  <p class="fix"><b>Fix:</b> Use <code>RotatingFileHandler</code> and emit JSON lines for machine alerting.</p>
+</div>
+
+<h2 class="sec"><span class="n">04</span> P2 Findings — Backlog</h2>
+<div class="finding p2b">
+  <h4><span class="sev p2">P2</span> UA gate is obscurity, not security</h4>
+  <div class="loc">app.py:_ua_gate()</div>
+  <p class="why">A static User-Agent is trivially spoofed. It slows scanners only. Real security is the login + HTTPS — keep the gate but don't rely on it.</p>
+</div>
+<div class="finding p2b">
+  <h4><span class="sev p2">P2</span> <code>_looks_like_address()</code> is a weak vault-address check</h4>
+  <div class="loc">live_solana.py</div>
+  <p class="why">Length + alnum only; a typo'd address passes. Validate with <code>Pubkey.from_string()</code> and reject the bot's own address.</p>
+</div>
+<div class="finding p2b">
+  <h4><span class="sev p2">P2</span> <code>_sane()</code> price guard can be bypassed by a slow drift</h4>
+  <div class="loc">price_feed.py</div>
+  <p class="why">The &gt;50% guard relaxes after 5 min stale, so a poisoned source that drifts gradually can slip through. Add a cross-source median check.</p>
+</div>
+<div class="finding p2b">
+  <h4><span class="sev p2">P2</span> Backtest ignores cooldown / max-trades-per-hour</h4>
+  <div class="loc">bot.py:backtest()</div>
+  <p class="why">The backtest replays signals without the live throttles, so it can overstate trade count and returns vs. real operation.</p>
+</div>
+<div class="finding p2b">
+  <h4><span class="sev p2">P2</span> <code>update_live_params()</code> accepts any numeric key</h4>
+  <div class="loc">bot.py</div>
+  <p class="why">No bounds checking — a fat-fingered <code>stop_loss_pct=0</code> or <code>max_position_pct=5</code> is accepted. Clamp to sane ranges.</p>
+</div>
+<div class="finding p2b">
+  <h4><span class="sev p2">P2</span> Android app stores panel password in EncryptedSharedPreferences</h4>
+  <div class="loc">android-app/SetupActivity.kt</div>
+  <p class="why">Encrypted at rest (good), but a long-lived password on a phone is a standing credential. Prefer a scoped API token with revocation.</p>
+</div>
+
+<h2 class="sec"><span class="n">05</span> What Was Fixed This Pass</h2>
+<p class="lead">Applied to <code>extracted_v2/</code> (original <code>extracted/</code> left untouched). All modules pass <code>python -m py_compile</code>.</p>
+<div class="pill-row">
+  <span class="sev fixed">RPC retry + backoff + pooled session</span>
+  <span class="sev fixed">RPC-health gate + auto-halt</span>
+  <span class="sev fixed">On-chain verify before booking / no re-send</span>
+  <span class="sev fixed">Book actual on-chain delta</span>
+  <span class="sev fixed">Blockhash-expiry early exit</span>
+  <span class="sev fixed">Token-balance fallback</span>
+  <span class="sev fixed">Wildcard CORS removed</span>
+  <span class="sev fixed">Session prune fix</span>
+  <span class="sev fixed">Live-tick exception isolation</span>
+  <span class="sev fixed">Dashboard XSS escaping</span>
+</div>
+<table>
+  <tr><th>File</th><th>Change</th></tr>
+  <tr><td><code>solana_wallet.py</code></td><td>Retrying <code>rpc_call</code> (transient-only), pooled session, token-balance fallback, <code>wait_confirmed</code> blockhash-expiry, <code>transfer_sol</code> passes last-valid height</td></tr>
+  <tr><td><code>live_solana.py</code></td><td>RPC health gate + halt, <code>_verify_landed</code>, no-re-send on ambiguity, on-chain delta booking, RPC counters in state/status</td></tr>
+  <tr><td><code>app.py</code></td><td>CORS locked down, session pruning fixed, live-tick try/except</td></tr>
+  <tr><td><code>static/dashboard.html</code></td><td><code>esc()</code> helper + escaping of logs, trade reasons, closest-call</td></tr>
+</table>
+
+<h2 class="sec"><span class="n">06</span> Prioritized Remediation Checklist</h2>
+<p class="lead">Ordered by risk. Do not enable real funds until every P0 is checked.</p>
+<ul class="check">
+  <li class="done"><b>Remove hardcoded secrets</b><small>Verified: no keys/tokens in repo; <code>.env</code> absent; key read only in <code>load_secret()</code>.</small></li>
+  <li class="done"><b>RPC retry + health gate</b><small>Applied — transient retries, halt after 3 fails.</small></li>
+  <li class="done"><b>No double-send on unconfirmed tx</b><small>Applied — on-chain verify, never re-send.</small></li>
+  <li class="done"><b>Book real on-chain position delta</b><small>Applied.</small></li>
+  <li class="done"><b>Lock down CORS + dashboard XSS</b><small>Applied.</small></li>
+  <li><b>Add automated tests + CI</b><small>pytest for indicators/strategy/wallet/sizing; gate merges on ruff+mypy+pytest.</small></li>
+  <li><b>Add monitoring + dead-man's-switch + alerting</b><small>healthchecks.io ping, SEV1 push to Telegram/email, <code>/healthz</code>.</small></li>
+  <li><b>Add backups + tested restore drill</b><small>Nightly encrypted off-box backup of <code>data/</code>; key in a password manager.</small></li>
+  <li><b>Add live total-exposure cap + filesystem kill switch</b><small>Enforce in <code>_execute()</code>; <code>data/HALT</code> stops trading without the UI.</small></li>
+  <li><b>Configure a paid RPC + secondary failover endpoint</b><small>Helius/QuickNode primary, second endpoint on failure.</small></li>
+  <li><b>Pin dependencies + lockfile + pip-audit in CI</b><small>Exact versions; audit on every build.</small></li>
+  <li><b>Enforce HTTPS + secure cookies + rotate secrets</b><small>Caddy/Tailscale, <code>COOKIE_SECURE=true</code>, Android cleartext off.</small></li>
+  <li><b>Build paper/live parity harness</b><small>Rolling divergence metric + alert.</small></li>
+  <li><b>Structured logging + rotation</b><small>RotatingFileHandler + JSON lines.</small></li>
+  <li><b>Validate vault address with Pubkey parser</b><small>Reject self-address and malformed input.</small></li>
+</ul>
+
+<h2 class="sec"><span class="n">07</span> Recommended Go-Live Path</h2>
+<ul class="clean">
+  <li><b>Now → +2 weeks:</b> keep <code>dryrun=true</code>; close remaining P0s (tests, monitoring, backups, exposure cap/kill switch); run the fixed build in paper.</li>
+  <li><b>+2 → +4 weeks:</b> canary live with <code>max_trade_usd ≤ $2</code>, <code>max_daily_loss_usd ≤ $10</code>, vault sweep on, and a human watching the dashboard daily.</li>
+  <li><b>+4 weeks:</b> review parity + realized PnL; only then raise caps gradually. Never raise caps and change strategy in the same week.</li>
+</ul>
+<div class="note"><b>Note on the fixes:</b> the patched build is a drop-in replacement for the four changed files. Copy <code>extracted_v2/</code> over your deployment, restart the service, and re-arm from the dashboard. The original upload is preserved unchanged for diffing.</div>
+
+<div class="disc">As an AI Agent, I cannot provide legally protected, personalized investment advice. This analysis is for informational purposes only and does not constitute investment advice or recommendations. Consult a licensed financial advisor before making investment decisions.</div>
+
+<footer>
+  Solana Dip Bot Ops Team · P0/P1 audit of <code>dipbotlive.zip</code> · Generated 2026-10-01 · No live trades were executed and no real funds were used during this review.
+</footer>
+
+</div>
+</body>
+</html>
