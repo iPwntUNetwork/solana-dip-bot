@@ -14,7 +14,6 @@ import base64
 import os
 import threading
 import time
-from typing import Dict, Optional, Tuple
 
 try:
     import requests
@@ -39,13 +38,13 @@ def _get_session():
 
 def _solders():
     """Import solders lazily so paper mode never needs it installed."""
+    import solders.hash as _hash  # noqa: F401
+    import solders.message as _msg  # noqa: F401
+    import solders.system_program as _sp  # noqa: F401
+    import solders.transaction as _tx  # noqa: F401
     from solders.keypair import Keypair  # noqa: F401
     from solders.pubkey import Pubkey  # noqa: F401
     from solders.transaction import VersionedTransaction  # noqa: F401
-    import solders.system_program as _sp  # noqa: F401
-    import solders.message as _msg  # noqa: F401
-    import solders.transaction as _tx  # noqa: F401
-    import solders.hash as _hash  # noqa: F401
     return _sp, _msg, _tx, _hash
 
 
@@ -81,7 +80,7 @@ def load_keypair():
                 return Keypair.from_bytes(bytes(arr))
         except Exception:
             pass
-        raise RuntimeError("SOLANA_PRIVATE_KEY is not a valid base58 secret key")
+        raise RuntimeError("SOLANA_PRIVATE_KEY is not a valid base58 secret key") from None
 
 
 def rpc_call(rpc_url: str, method: str, params=None, timeout: int = 20,
@@ -152,7 +151,7 @@ def get_token_balance(rpc_url: str, address: str, mint: str) -> float:
     return total
 
 
-def get_balances(rpc_url: str, address: str, mints: Dict[str, str]) -> Dict[str, float]:
+def get_balances(rpc_url: str, address: str, mints: dict[str, str]) -> dict[str, float]:
     """{asset: ui_balance} including 'SOL'. Never raises (returns {} on RPC failure)."""
     try:
         out = {"SOL": get_sol_balance(rpc_url, address)}
@@ -165,7 +164,7 @@ def get_balances(rpc_url: str, address: str, mints: Dict[str, str]) -> Dict[str,
         return {}
 
 
-def get_latest_blockhash(rpc_url: str) -> Tuple[str, int]:
+def get_latest_blockhash(rpc_url: str) -> tuple[str, int]:
     res = rpc_call(rpc_url, "getLatestBlockhash", [{"commitment": "confirmed"}])
     v = res["value"]
     return v["blockhash"], int(v["lastValidBlockHeight"])
@@ -173,11 +172,11 @@ def get_latest_blockhash(rpc_url: str) -> Tuple[str, int]:
 
 def build_transfer(keypair, dest_address: str, lamports: int, blockhash: str) -> bytes:
     """Build + sign a legacy SOL transfer. Returns serialized bytes (NOT broadcast)."""
-    from solders.pubkey import Pubkey
-    from solders.system_program import transfer, TransferParams
-    from solders.message import Message
-    from solders.transaction import Transaction
     from solders.hash import Hash
+    from solders.message import Message
+    from solders.pubkey import Pubkey
+    from solders.system_program import TransferParams, transfer
+    from solders.transaction import Transaction
     if lamports <= 0:
         raise ValueError("transfer amount must be positive")
     ix = transfer(TransferParams(from_pubkey=keypair.pubkey(),
@@ -232,7 +231,7 @@ def wait_confirmed(rpc_url: str, signature: str, timeout: int = 60,
 
 
 def transfer_sol(rpc_url: str, keypair, dest_address: str, lamports: int,
-                 timeout: int = 90) -> Optional[str]:
+                 timeout: int = 90) -> str | None:
     """Build, sign, broadcast + confirm a SOL transfer. Returns sig or None."""
     blockhash, last_valid = get_latest_blockhash(rpc_url)
     raw = build_transfer(keypair, dest_address, lamports, blockhash)

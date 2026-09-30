@@ -13,12 +13,12 @@ Last live prices persist to disk so restarts resume near reality.
 """
 
 from __future__ import annotations
+
 import json
 import os
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor
-from typing import Dict, List, Optional
 
 try:
     import requests
@@ -59,9 +59,9 @@ DEFAULT_PRICES = {
 
 
 class PriceFeed:
-    def __init__(self, assets: List[str] = None):
+    def __init__(self, assets: list[str] = None):
         self.assets = assets or list(BINANCE_SYMBOLS)
-        self.last: Dict[str, float] = {a: DEFAULT_PRICES.get(a, 1.0) for a in self.assets}
+        self.last: dict[str, float] = {a: DEFAULT_PRICES.get(a, 1.0) for a in self.assets}
         try:
             if os.path.exists(LAST_PX_FILE):
                 with open(LAST_PX_FILE) as f:
@@ -74,14 +74,14 @@ class PriceFeed:
         self.source = "init"
         self.live = False
         self.last_ok_ts = 0.0
-        self.errors: Dict[str, str] = {}
+        self.errors: dict[str, str] = {}
         self._fail_count = 0
         self._offline_until = 0.0
-        self._cooldown: Dict[str, float] = {}
+        self._cooldown: dict[str, float] = {}
         self.session = requests.Session() if requests else None
 
     # ---------------- spot ----------------
-    def get_prices(self) -> Dict[str, float]:
+    def get_prices(self) -> dict[str, float]:
         """Return {ASSET: px}. Never raises; always returns something."""
         if time.time() < self._offline_until:
             return self._hold("backing off, retrying shortly")
@@ -106,7 +106,7 @@ class PriceFeed:
             self._offline_until = time.time() + 45  # don't hammer a dead network
         return self._hold("all sources unreachable")
 
-    def _hold(self, why: str) -> Dict[str, float]:
+    def _hold(self, why: str) -> dict[str, float]:
         self.live = False
         if self.last_ok_ts > 0:
             self.source = f"STALE — holding last live prices ({why}; trading paused)"
@@ -155,7 +155,7 @@ class PriceFeed:
         except Exception:
             pass
 
-    def _from_binance(self) -> Optional[Dict[str, float]]:
+    def _from_binance(self) -> dict[str, float] | None:
         if not self.session:
             self._fail("binance", "requests library not installed", 300)
             return None
@@ -187,7 +187,7 @@ class PriceFeed:
         self._fail("binance", last_err)
         return None
 
-    def _from_kraken(self) -> Optional[Dict[str, float]]:
+    def _from_kraken(self) -> dict[str, float] | None:
         if not requests:
             self._fail("kraken", "requests library not installed", 300)
             return None
@@ -213,7 +213,7 @@ class PriceFeed:
             self._fail("kraken", f"{type(e).__name__}: {e}")
             return None
 
-    def _from_coinbase(self) -> Optional[Dict[str, float]]:
+    def _from_coinbase(self) -> dict[str, float] | None:
         if not requests:
             self._fail("coinbase", "requests library not installed", 300)
             return None
@@ -238,7 +238,7 @@ class PriceFeed:
             self._fail("coinbase", f"{type(e).__name__}: {e}")
             return None
 
-    def _from_coingecko(self) -> Optional[Dict[str, float]]:
+    def _from_coingecko(self) -> dict[str, float] | None:
         if not self.session:
             self._fail("coingecko", "requests library not installed", 300)
             return None
@@ -273,7 +273,7 @@ class PriceFeed:
 
     # ---------------- history (warmup + backtest) ----------------
     def get_klines(self, asset: str, interval: str = "1m",
-                   limit: int = 200) -> List[float]:
+                   limit: int = 200) -> list[float]:
         """Return list of close prices (oldest -> newest). Empty list on failure."""
         if not self.session or asset not in BINANCE_SYMBOLS:
             return []
@@ -291,7 +291,7 @@ class PriceFeed:
                 continue
         return []
 
-    def get_history_coingecko(self, asset: str, days: int = 30) -> List[float]:
+    def get_history_coingecko(self, asset: str, days: int = 30) -> list[float]:
         """Past prices oldest->newest (hourly when days>1). Empty list on failure."""
         if not self.session or asset not in COINGECKO_IDS:
             return []
@@ -306,7 +306,7 @@ class PriceFeed:
         except Exception:
             return []
 
-    def warmup_history(self, per_asset: int = 200, assets: List[str] = None) -> Dict[str, List[float]]:
+    def warmup_history(self, per_asset: int = 200, assets: list[str] = None) -> dict[str, list[float]]:
         hist = {}
         for a in (assets or self.assets):
             if a not in BINANCE_SYMBOLS:
