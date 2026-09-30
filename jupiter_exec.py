@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import base64
 import os
-from typing import Dict, Optional
 
 try:
     import requests
@@ -64,7 +63,7 @@ class JupiterExec:
             if int(q.get("outAmount") or 0) <= 0:
                 raise JupiterError(f"no route {in_asset}->{out_asset} for that size")
         except (TypeError, ValueError):
-            raise JupiterError(f"bad quote response: {str(q)[:160]}")
+            raise JupiterError(f"bad quote response: {str(q)[:160]}") from None
         return q
 
     def build_swap(self, quote_resp: dict, user_pubkey: str,

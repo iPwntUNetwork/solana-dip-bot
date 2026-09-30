@@ -19,24 +19,24 @@ SAFETY MODEL (read before touching):
 
 from __future__ import annotations
 
-import base64
-import json
 import os
 import queue
 import threading
 import time
-from datetime import datetime, timezone
-from typing import Dict, Optional
+from datetime import UTC, datetime
 
 try:
-    from persist import atomic_save, atomic_load
+    from persist import atomic_load, atomic_save
 except Exception:  # pragma: no cover
     atomic_save, atomic_load = None, None
 
 try:
-    from jupiter_exec import JupiterExec, JupiterError, MINTS, DECIMALS
+    from jupiter_exec import DECIMALS, MINTS, JupiterError, JupiterExec
     from solana_wallet import (
-        load_keypair, get_balances, get_latest_blockhash, transfer_sol,
+        get_balances,
+        get_latest_blockhash,
+        load_keypair,
+        transfer_sol,
     )
     _DEPS = True
 except Exception:
@@ -60,24 +60,24 @@ DEFAULTS = {
 
 
 def _day_key() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return datetime.now(UTC).strftime("%Y-%m-%d")
 
 
 class LiveTrader:
     def __init__(self, bot):
         self.bot = bot
         self.lock = threading.Lock()
-        self.queue: "queue.Queue[dict]" = queue.Queue(maxsize=50)
+        self.queue: queue.Queue[dict] = queue.Queue(maxsize=50)
         self.cfg = dict(DEFAULTS)
         try:
-            self.cfg.update((bot.cfg.get("live") or {}))
+            self.cfg.update(bot.cfg.get("live") or {})
         except Exception:
             pass
         if os.environ.get("SOLANA_RPC_URL"):
             self.cfg["rpc_url"] = os.environ["SOLANA_RPC_URL"].strip()
         self.jup = JupiterExec() if _DEPS else None
         self.armed = False  # NEVER persisted: every boot requires a human Arm
-        self.balances: Dict[str, float] = {}
+        self.balances: dict[str, float] = {}
         self.bal_ts = 0.0
         self.key_address = ""
         self.st = {"v": 1, "halted": False, "halt_reason": "",
@@ -463,7 +463,7 @@ class LiveTrader:
                     int(float(self.cfg.get("max_priority_lamports", 1_000_000))),
                     str(self.cfg.get("priority_level", "high")))
                 signed = JupiterExec.sign_versioned(unsigned, kp)
-                from solana_wallet import broadcast, wait_confirmed, get_latest_blockhash
+                from solana_wallet import broadcast, get_latest_blockhash, wait_confirmed
                 rpc = self.cfg.get("rpc_url") or DEFAULTS["rpc_url"]
                 _, last_valid = get_latest_blockhash(rpc)
                 sig = broadcast(rpc, signed)

@@ -1,0 +1,46 @@
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+exclude = ["android-app", ".venv", "data"]
+
+[tool.ruff.lint]
+# Start pragmatic: catch real bugs (E/F) + import order (I) + bugbear (B).
+# Style-only rules are intentionally left off so the gate is meaningful, not noisy.
+select = ["E", "F", "I", "B", "UP"]
+ignore = [
+    "E501",  # line length handled by formatter; long log strings are fine
+    "E402",  # module-level imports after _load_env() are intentional in app.py
+    "B008",  # function calls in argument defaults are fine here
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B011"]  # allow assert False style in tests if ever needed
+
+[tool.mypy]
+python_version = "3.11"
+# Pragmatic baseline: the codebase is dynamically typed in places (dicts of
+# config, JSON payloads). We enforce what is cheap and real, and tighten over
+# time. `ignore_missing_imports` keeps third-party stubs from blocking CI.
+ignore_missing_imports = true
+warn_unused_ignores = false
+warn_redundant_casts = true
+no_implicit_optional = true
+check_untyped_defs = true
+allow_redefinition = true
+exclude = ["android-app", "\\.venv", "data"]
+
+[[tool.mypy.overrides]]
+module = ["solders.*", "solana.*"]
+ignore_missing_imports = true
+
+# Legacy modules are dynamically typed (config dicts, JSON payloads, Flask
+# globals). They are checked for syntax/imports by ruff + exercised by pytest;
+# full annotation is tracked as P2 tech-debt. New/typed modules stay strict.
+[[tool.mypy.overrides]]
+module = ["bot", "app", "live_solana", "price_feed", "solana_wallet", "jupiter_exec", "paper_wallet"]
+ignore_errors = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

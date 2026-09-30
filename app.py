@@ -9,6 +9,7 @@ Transport (HTTPS/Tailscale) is still on you — see README security section.
 """
 
 from __future__ import annotations
+
 import hmac
 import os
 import secrets
@@ -17,7 +18,8 @@ import threading
 import time
 from datetime import timedelta
 from functools import wraps
-from flask import Flask, jsonify, request, send_from_directory, session, redirect
+
+from flask import Flask, jsonify, redirect, request, send_from_directory, session
 
 from bot import Bot
 from price_feed import PriceFeed

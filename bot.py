@@ -5,23 +5,23 @@ slippage so paper PnL mirrors live PnL. This build places no real orders.
 """
 
 from __future__ import annotations
+
 import csv
 import json
 import os
 import threading
 import time
-from collections import deque, defaultdict
-from datetime import datetime, timezone
-from typing import Dict, List
+from collections import deque
+from datetime import UTC, datetime
 
-from price_feed import PriceFeed
 from paper_wallet import PaperWallet
+from price_feed import PriceFeed
 from strategy import DipClimbStrategy
+
 try:
     from live_solana import LiveTrader
 except Exception:
     LiveTrader = None  # live trading unavailable (paper unaffected)
-import indicators as I
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(BASE, "data")
@@ -29,7 +29,7 @@ os.makedirs(DATA, exist_ok=True)
 
 
 def now_iso():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
 
 class Bot:
@@ -46,13 +46,13 @@ class Bot:
             fee_rate=self.cfg.get("fee_rate", 0.001),
             slippage_rate=self.cfg.get("slippage_rate", 0.0008))
 
-        self.assets: List[str] = self.cfg.get("assets", ["SOL", "WIF", "JUP", "BONK"])
-        self.history: Dict[str, deque] = {a: deque(maxlen=600) for a in self.assets}
-        self.prices: Dict[str, float] = {a: 0.0 for a in self.assets}
-        self.indicators: Dict[str, dict] = {}
+        self.assets: list[str] = self.cfg.get("assets", ["SOL", "WIF", "JUP", "BONK"])
+        self.history: dict[str, deque] = {a: deque(maxlen=600) for a in self.assets}
+        self.prices: dict[str, float] = {a: 0.0 for a in self.assets}
+        self.indicators: dict[str, dict] = {}
 
-        self.trades: List[dict] = []
-        self.equity_curve: List[dict] = []
+        self.trades: list[dict] = []
+        self.equity_curve: list[dict] = []
         self.logs = deque(maxlen=250)
         self.lock = threading.Lock()
 
@@ -72,7 +72,7 @@ class Bot:
                 pass
 
         # per-asset position extras
-        self.pos: Dict[str, dict] = {
+        self.pos: dict[str, dict] = {
             a: {"sold_rungs": [], "peak": 0.0, "entry_time": 0.0,
                 "last_trade_ts": 0.0, "last_buy_level": None} for a in self.assets}
         self.trade_times = deque(maxlen=100)
@@ -244,7 +244,7 @@ class Bot:
         self._snapshot_equity()
 
     def _day_key(self):
-        return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        return datetime.now(UTC).strftime("%Y-%m-%d")
 
     def log(self, msg: str, level: str = "info"):
         entry = {"ts": time.time(), "time": now_iso(), "level": level, "msg": msg}
@@ -327,7 +327,7 @@ class Bot:
     def _evaluate_asset(self, asset: str) -> dict:
         ind = self.indicators[asset]
         price = ind["price"]
-        closes = list(self.history[asset])
+        _closes = list(self.history[asset])
         vol = ind.get("volatility", 0.0)
         holding = self.wallet.get(asset)
         qty = holding["qty"]
@@ -536,7 +536,6 @@ class Bot:
         wins = [t for t in sells if (t.get("pnl") or 0) > 0]
         losses = [t for t in sells if (t.get("pnl") or 0) <= 0]
         eq = self.wallet.equity(self.prices)
-        rets = []
         curve = [p["equity"] for p in self.equity_curve]
         peak, maxdd = curve[0] if curve else eq, 0.0
         for v in curve:

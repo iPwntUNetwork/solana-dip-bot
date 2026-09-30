@@ -1,16 +1,15 @@
 """Pure-python technical indicators (no numpy needed)."""
 
 from __future__ import annotations
-from typing import List, Tuple, Optional
 
 
-def sma(values: List[float], period: int) -> Optional[float]:
+def sma(values: list[float], period: int) -> float | None:
     if len(values) < period or period <= 0:
         return None
     return sum(values[-period:]) / period
 
 
-def ema(values: List[float], period: int) -> Optional[float]:
+def ema(values: list[float], period: int) -> float | None:
     if len(values) < period or period <= 0:
         return None
     k = 2 / (period + 1)
@@ -20,7 +19,7 @@ def ema(values: List[float], period: int) -> Optional[float]:
     return e
 
 
-def ema_series(values: List[float], period: int) -> List[float]:
+def ema_series(values: list[float], period: int) -> list[float]:
     """Full EMA series (seeded with SMA)."""
     if len(values) < period or period <= 0:
         return []
@@ -34,7 +33,7 @@ def ema_series(values: List[float], period: int) -> List[float]:
     return out
 
 
-def rsi(closes: List[float], period: int = 14) -> Optional[float]:
+def rsi(closes: list[float], period: int = 14) -> float | None:
     if len(closes) < period + 1:
         return None
     gains, losses = [], []
@@ -50,7 +49,7 @@ def rsi(closes: List[float], period: int = 14) -> Optional[float]:
     return 100 - (100 / (1 + rs))
 
 
-def bollinger(closes: List[float], period: int = 20, std_mult: float = 2.0):
+def bollinger(closes: list[float], period: int = 20, std_mult: float = 2.0):
     """Returns dict with mid/upper/lower/percent_b/bandwidth or None."""
     if len(closes) < period:
         return None
@@ -67,13 +66,13 @@ def bollinger(closes: List[float], period: int = 20, std_mult: float = 2.0):
             "percent_b": pct_b, "bandwidth": bandwidth, "std": sd}
 
 
-def rolling_high(values: List[float], lookback: int) -> Optional[float]:
+def rolling_high(values: list[float], lookback: int) -> float | None:
     if not values:
         return None
     return max(values[-lookback:])
 
 
-def rolling_low(values: List[float], lookback: int) -> Optional[float]:
+def rolling_low(values: list[float], lookback: int) -> float | None:
     if not values:
         return None
     return min(values[-lookback:])
@@ -85,13 +84,13 @@ def pct_change(new: float, old: float) -> float:
     return (new - old) / old * 100.0
 
 
-def momentum_pct(closes: List[float], lookback: int) -> Optional[float]:
+def momentum_pct(closes: list[float], lookback: int) -> float | None:
     if len(closes) <= lookback:
         return None
     return pct_change(closes[-1], closes[-lookback - 1])
 
 
-def short_volatility(closes: List[float], lookback: int = 10) -> float:
+def short_volatility(closes: list[float], lookback: int = 10) -> float:
     """Mean absolute % move per tick over lookback (proxy for volatility)."""
     if len(closes) < lookback + 1:
         return 0.0
@@ -102,7 +101,7 @@ def short_volatility(closes: List[float], lookback: int = 10) -> float:
     return sum(moves) / len(moves) if moves else 0.0
 
 
-def consecutive_direction(closes: List[float], n: int = 3) -> Tuple[int, int]:
+def consecutive_direction(closes: list[float], n: int = 3) -> tuple[int, int]:
     """Count consecutive up / down closes at the tail."""
     ups = downs = 0
     for i in range(len(closes) - 1, max(len(closes) - 1 - n, 0), -1):
@@ -121,14 +120,14 @@ def consecutive_direction(closes: List[float], n: int = 3) -> Tuple[int, int]:
     return ups, downs
 
 
-def macd(closes: List[float], fast: int = 12, slow: int = 26, signal: int = 9):
+def macd(closes: list[float], fast: int = 12, slow: int = 26, signal: int = 9):
     """Returns (macd_line, signal_line, histogram) or None if not enough data."""
     if len(closes) < slow + signal:
         return None
     fast_e = ema_series(closes, fast)
     slow_e = ema_series(closes, slow)
     # align: slow series is shorter; trim fast series tail to match
-    macd_line_series = [f - s for f, s in zip(fast_e[-len(slow_e):], slow_e)]
+    macd_line_series = [f - s for f, s in zip(fast_e[-len(slow_e):], slow_e, strict=False)]
     if len(macd_line_series) < signal:
         return None
     k = 2 / (signal + 1)

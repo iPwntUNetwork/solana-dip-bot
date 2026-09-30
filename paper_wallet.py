@@ -11,9 +11,9 @@ Price precision is 10 decimals so tiny-priced tokens like SHIB/PEPE
 """
 
 from __future__ import annotations
+
 import time
 import uuid
-from typing import Dict, Optional
 
 PX_DECIMALS = 10  # micro-cap safe
 
@@ -25,7 +25,7 @@ class PaperWallet:
         self.cash = float(starting_cash)
         self.fee_rate = float(fee_rate)
         self.slippage_rate = float(slippage_rate)
-        self.holdings: Dict[str, dict] = {}   # asset -> {qty, avg_entry, realized_pnl, fees_paid}
+        self.holdings: dict[str, dict] = {}   # asset -> {qty, avg_entry, realized_pnl, fees_paid}
         self.fees_paid = 0.0
         self.slippage_paid = 0.0
         self.trade_seq = 0
@@ -38,13 +38,13 @@ class PaperWallet:
     def asset_value(self, asset: str, price: float) -> float:
         return self.get(asset)["qty"] * price
 
-    def equity(self, prices: Dict[str, float]) -> float:
+    def equity(self, prices: dict[str, float]) -> float:
         eq = self.cash
         for a, h in self.holdings.items():
             eq += h["qty"] * prices.get(a, 0.0)
         return eq
 
-    def invested_pct(self, prices: Dict[str, float]) -> float:
+    def invested_pct(self, prices: dict[str, float]) -> float:
         eq = self.equity(prices)
         if eq <= 0:
             return 0.0
@@ -52,7 +52,7 @@ class PaperWallet:
 
     # ---------- execution ----------
     def buy(self, asset: str, price: float, usd_amount: float,
-            volatility_pct: float = 0.0, reason: str = "", meta: dict = None) -> Optional[dict]:
+            volatility_pct: float = 0.0, reason: str = "", meta: dict = None) -> dict | None:
         usd_amount = min(float(usd_amount), self.cash)
         if usd_amount <= 0 or price <= 0:
             return None
@@ -87,7 +87,7 @@ class PaperWallet:
 
     def sell(self, asset: str, price: float, qty: float = None,
              fraction: float = None, volatility_pct: float = 0.0,
-             reason: str = "", meta: dict = None) -> Optional[dict]:
+             reason: str = "", meta: dict = None) -> dict | None:
         h = self.holdings.get(asset)
         if not h or h["qty"] <= 0 or price <= 0:
             return None
@@ -141,7 +141,7 @@ class PaperWallet:
                 "pct": (eff * (1 - self.fee_rate) / h["avg_entry"] - 1) * 100
                 if h["avg_entry"] else 0.0}
 
-    def snapshot(self, prices: Dict[str, float]) -> dict:
+    def snapshot(self, prices: dict[str, float]) -> dict:
         pos = {}
         for a in prices:
             h = self.get(a)

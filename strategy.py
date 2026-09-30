@@ -8,7 +8,6 @@ PATH-C  ROTATION     — handled in bot.py: favour the stronger tape when both f
 """
 
 from __future__ import annotations
-from typing import Dict, List, Optional
 
 import indicators as I
 
@@ -19,7 +18,7 @@ class DipClimbStrategy:
         self.climb = climb_cfg
 
     # ---------------- indicators snapshot ----------------
-    def snapshot(self, closes: List[float]) -> dict:
+    def snapshot(self, closes: list[float]) -> dict:
         price = closes[-1]
         lb = self.dip.get("lookback_ticks", 24)
         hi = I.rolling_high(closes, lb) or price
@@ -65,24 +64,30 @@ class DipClimbStrategy:
         # 2) RSI oversold: 0-25 pts
         rsi = ind["rsi"]
         if rsi < 28:
-            score += 25; reasons.append(f"RSI {rsi:.1f} deeply oversold")
+            score += 25
+            reasons.append(f"RSI {rsi:.1f} deeply oversold")
         elif rsi < 35:
-            score += 20; reasons.append(f"RSI {rsi:.1f} oversold")
+            score += 20
+            reasons.append(f"RSI {rsi:.1f} oversold")
         elif rsi < 40:
-            score += 15; reasons.append(f"RSI {rsi:.1f} soft")
+            score += 15
+            reasons.append(f"RSI {rsi:.1f} soft")
         elif rsi < 45:
             score += 10
         elif rsi < 50:
             score += 5
         elif rsi > 65:
-            score -= 15; reasons.append(f"RSI {rsi:.1f} too hot — skip dip-buy")
+            score -= 15
+            reasons.append(f"RSI {rsi:.1f} too hot — skip dip-buy")
 
         # 3) Bollinger %B: 0-20 pts
         pb = ind["bollinger"]["percent_b"]
         if pb < 0:
-            score += 20; reasons.append("under lower Bollinger band (stretched)")
+            score += 20
+            reasons.append("under lower Bollinger band (stretched)")
         elif pb < 0.2:
-            score += 15; reasons.append("at lower Bollinger band")
+            score += 15
+            reasons.append("at lower Bollinger band")
         elif pb < 0.4:
             score += 8
         elif pb > 0.9:
@@ -90,22 +95,25 @@ class DipClimbStrategy:
 
         # 4) reversal tape: +10 if sellers exhausting (down streak then uptick)
         if ind["downs"] >= 2 and ind["ups"] >= 1:
-            score += 10; reasons.append("reversal tape: sellers exhausting, buyers stepping in")
+            score += 10
+            reasons.append("reversal tape: sellers exhausting, buyers stepping in")
         elif ind["ups"] >= 1 and drop > 1.0:
             score += 5
 
         # 5) falling-knife guard: violent flush = wait, don't catch
         knife = self.dip.get("falling_knife_guard_pct", 8.0)
         if ind["mom10"] is not None and ind["mom10"] < -knife:
-            score -= 25; reasons.append(f"FALLING KNIFE guard: {ind['mom10']:.1f}% in 10 ticks — standing aside")
+            score -= 25
+            reasons.append(f"FALLING KNIFE guard: {ind['mom10']:.1f}% in 10 ticks — standing aside")
 
         # 6) MACD histogram turning up adds conviction
         if ind["macd_hist"] > 0 and drop > 1.0:
-            score += 5; reasons.append("MACD momentum turning up")
+            score += 5
+            reasons.append("MACD momentum turning up")
 
         return max(0.0, min(100.0, score)), reasons
 
-    def ladder_level(self, drop_pct: float) -> Optional[int]:
+    def ladder_level(self, drop_pct: float) -> int | None:
         """0/1/2 for L1/L2/L3, else None."""
         if drop_pct >= self.dip.get("dip_threshold_l3", 5.0):
             return 2
@@ -117,7 +125,7 @@ class DipClimbStrategy:
 
     # ---------------- PATH-B: climb / exit ----------------
     def exit_signal(self, ind: dict, avg_entry: float, peak: float,
-                    hold_secs: float, sold_rungs: list) -> Optional[dict]:
+                    hold_secs: float, sold_rungs: list) -> dict | None:
         """Returns {fraction, reason, rung} or None."""
         if avg_entry <= 0:
             return None
