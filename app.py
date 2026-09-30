@@ -22,6 +22,7 @@ from functools import wraps
 from flask import Flask, jsonify, redirect, request, send_from_directory, session
 
 from bot import Bot
+from monitoring import AlertManager, Watchdog, build_health
 from price_feed import PriceFeed
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -55,6 +56,8 @@ ENFORCE_UA = os.environ.get("ENFORCE_USER_AGENT", "true").lower() in ("1", "true
 UA_MODE = os.environ.get("UA_MODE", "exact").lower()  # exact | contains
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() in ("1", "true", "yes", "on")
 REMEMBER_DAYS = int(os.environ.get("REMEMBER_DAYS", "30") or 30)
+# Independent filesystem kill switch: if this file exists, trading halts.
+KILL_SWITCH_PATH = os.environ.get("KILL_SWITCH_PATH", os.path.join(DATA, "KILL"))
 
 
 def _get_secret() -> str:
@@ -239,6 +242,11 @@ def _login_page(error: str = "", nxt: str = "/", status: int = 200):
 # ---------------- request gates ----------------
 @app.before_request
 def _ua_gate():
+    # /healthz is exempt so external uptime monitors (which cannot set a custom
+    # User-Agent) can reach it. It returns only a minimal payload when the
+    # caller is not authenticated.
+    if request.path == "/healthz":
+        return None
     if ENFORCE_UA and REQUIRE_UA:
         ua = request.headers.get("User-Agent", "")
         ok = (REQUIRE_UA in ua) if UA_MODE == "contains" else (ua == REQUIRE_UA)
@@ -305,6 +313,17 @@ def logout():
 @login_required
 def index():
     return send_from_directory(os.path.join(BASE, "static"), "dashboard.html")
+
+
+@app.route("/healthz")
+def healthz():
+    """Liveness/health probe. Minimal when unauthenticated, full when authed."""
+    h = build_health(bot, KILL_SWITCH_PATH)
+    if not _authed():
+        return jsonify({"ok": h.get("ok", False),
+                        "status": "ok" if h.get("ok") else "degraded",
+                        "ts": h.get("ts")}), (200 if h.get("ok") else 503)
+    return jsonify(h), (200 if h.get("ok") else 503)
 
 
 @app.route("/api/state")
@@ -516,6 +535,11 @@ def loop():
 
 
 threading.Thread(target=loop, daemon=True, name="dipbot-loop").start()
+
+# Watchdog: alerts on crash / halt / repeated RPC failure / stuck position.
+_alerter = AlertManager(log_fn=lambda m, lvl="warn": bot.log(m, lvl))
+_watchdog = Watchdog(bot, _alerter, kill_switch_path=KILL_SWITCH_PATH)
+_watchdog.start()
 
 
 if __name__ == "__main__":
