@@ -8,5 +8,8 @@ Type=oneshot
 WorkingDirectory=/opt/dipbot
 EnvironmentFile=-/etc/dipbot/backup.env
 ExecStart=/opt/dipbot/scripts/backup.sh
+# Off-VPS upload (Cloudflare R2 / S3) needs outbound 443. Backup is CPU-light
+# and best-effort: it must never starve or be starved by the trading bot.
 Nice=10
 IOSchedulingClass=idle
+TimeoutStartSec=600

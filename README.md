@@ -108,7 +108,7 @@ Safety rails: per-trade + daily-loss caps, Jupiter-vs-feed price check, slippage
 ├── static/dashboard.html  # self-contained trading terminal UI
 ├── android-app/           # biometric-locked panel viewer (Kotlin)
 ├── tests/                 # pytest suite (106 tests)
-├── scripts/               # backup.sh, restore.sh, parity_check.py
+├── scripts/               # backup.sh, restore.sh, backup_dest.py, parity_check.py
 ├── deploy/                # systemd units (dipbot-backup.service/.timer)
 ├── .github/workflows/     # CI: ruff + mypy + pytest + pip-audit + gitleaks
 ├── docs/                  # audit report, ops plan, go-live status, security/DR runbooks
@@ -158,6 +158,7 @@ and push to `main`. Install runtime deps reproducibly with
 | [`docs/audit-report.html`](docs/audit-report.html) | Full audit: 23 findings with severity, file/line, fix |
 | [`docs/ops-plan.html`](docs/ops-plan.html) | Standing ops team: roles, cadence, incident runbook, change mgmt |
 | [`docs/BACKUP-RESTORE.md`](docs/BACKUP-RESTORE.md) | Encrypted off-VPS backup + restore drill |
+| [`docs/R2-BACKUP-SETUP.md`](docs/R2-BACKUP-SETUP.md) | **Cloudflare R2** backup: click-by-click bucket, token, env, verify |
 | [`docs/SECRETS-ROTATION.md`](docs/SECRETS-ROTATION.md) | Secret inventory, rotation cadence, procedures |
 | [`docs/PANEL-SECURITY.md`](docs/PANEL-SECURITY.md) | HTTPS/reverse-proxy + panel hardening |
 | [`docs/p0-fixes.diff`](docs/p0-fixes.diff) | Unified diff of the P0 fixes applied to this codebase |
