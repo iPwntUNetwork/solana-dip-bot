@@ -1,0 +1,12 @@
+[Unit]
+Description=Encrypted off-VPS backup for the Solana dip-bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/dipbot
+EnvironmentFile=-/etc/dipbot/backup.env
+ExecStart=/opt/dipbot/scripts/backup.sh
+Nice=10
+IOSchedulingClass=idle
