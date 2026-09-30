@@ -50,6 +50,7 @@ DEFAULTS = {
     "enabled": False, "dryrun": True,
     "max_trade_usd": 2.0, "min_trade_usd": 1.0,
     "max_daily_loss_usd": 10.0,
+    "max_total_exposure_usd": 0.0,  # 0 = unset; REQUIRED before arming real money
     "slippage_bps": 100, "price_guard_pct": 2.0, "max_impact_pct": 1.0,
     "vault_address": "", "sweep_enabled": True,
     "sweep_interval_min": 60, "sweep_min_usd": 2.0,
@@ -75,6 +76,11 @@ class LiveTrader:
             pass
         if os.environ.get("SOLANA_RPC_URL"):
             self.cfg["rpc_url"] = os.environ["SOLANA_RPC_URL"].strip()
+        if os.environ.get("MAX_TOTAL_EXPOSURE_USD"):
+            try:
+                self.cfg["max_total_exposure_usd"] = float(os.environ["MAX_TOTAL_EXPOSURE_USD"])
+            except ValueError:
+                pass
         self.jup = JupiterExec() if _DEPS else None
         self.armed = False  # NEVER persisted: every boot requires a human Arm
         self.balances: dict[str, float] = {}
@@ -133,7 +139,35 @@ class LiveTrader:
 
     def can_trade(self) -> bool:
         return bool(self.cfg.get("enabled") and self.armed
-                    and not self.st.get("halted"))
+                    and not self.st.get("halted")
+                    and not self.kill_switch_active())
+
+    # ---------------- kill switch (independent of the dashboard) ----------------
+    def kill_switch_path(self) -> str:
+        return (os.environ.get("KILL_SWITCH_PATH")
+                or os.path.join(DATA, "KILL")).strip()
+
+    def kill_switch_active(self) -> bool:
+        """True if the kill-switch file exists. Checked every tick and on every
+        trade decision, so it works even if the dashboard/API is unreachable."""
+        try:
+            return os.path.exists(self.kill_switch_path())
+        except Exception:
+            return False
+
+    def _flatten_all(self, prices: dict):
+        """Enqueue full exits for every open live position (kill-switch flatten)."""
+        with self.lock:
+            pos = dict(self.st.get("positions") or {})
+        for a, p in pos.items():
+            if float(p.get("qty", 0) or 0) <= 0:
+                continue
+            try:
+                self.queue.put_nowait({"ts": time.time(), "asset": a, "side": "sell",
+                                       "frac": 1.0, "paper_usd": 0.0, "paper_px": 0.0,
+                                       "force": True})
+            except queue.Full:
+                self._log("kill-switch flatten: queue full", "error")
 
     def is_live_money(self) -> bool:
         """Real money actually flowing (lights the dashboard red)."""
@@ -219,6 +253,8 @@ class LiveTrader:
             return {"ok": False, "error": f"wallet SOL too low ({sol:.4f}) — fund gas first"}
         if not self.cfg.get("dryrun") and not (self.cfg.get("vault_address") or "").strip():
             return {"ok": False, "error": "set a vault address before arming REAL money"}
+        if not self.cfg.get("dryrun") and float(self.cfg.get("max_total_exposure_usd", 0) or 0) <= 0:
+            return {"ok": False, "error": "set max_total_exposure_usd before arming REAL money"}
         with self.lock:
             if not self.cfg.get("floor_sol"):
                 self.cfg["floor_sol"] = round(sol, 6)
@@ -258,7 +294,8 @@ class LiveTrader:
         """Dashboard settings. Secrets are env-only and rejected here."""
         allowed = {"enabled": bool, "dryrun": bool, "sweep_enabled": bool,
                    "max_trade_usd": float, "min_trade_usd": float,
-                   "max_daily_loss_usd": float, "slippage_bps": float,
+                   "max_daily_loss_usd": float, "max_total_exposure_usd": float,
+                   "slippage_bps": float,
                    "price_guard_pct": float, "max_impact_pct": float,
                    "vault_address": str, "sweep_interval_min": float,
                    "sweep_min_usd": float, "floor_sol": float,
@@ -371,8 +408,27 @@ class LiveTrader:
             eq += q * px
         return eq
 
+    def _current_exposure_usd(self, prices: dict) -> float:
+        """Mark-to-market USD value of all open live positions."""
+        total = 0.0
+        with self.lock:
+            pos = dict(self.st.get("positions") or {})
+        for a, p in pos.items():
+            q = float(p.get("qty", 0) or 0)
+            if q <= 0:
+                continue
+            px = prices.get(a, 0) or 0
+            total += q * px if px > 0 else float(p.get("cost_usd", 0) or 0)
+        return total
+
     def _execute(self, job: dict):
-        if not self.can_trade():
+        force = bool(job.get("force"))
+        # A forced job is a kill-switch flatten: exits are allowed even when
+        # halted, but entries never are.
+        if force:
+            if job.get("side") != "sell":
+                return
+        elif not self.can_trade():
             return
         if not self.deps_ok():
             self.halt("solana libs missing")
@@ -382,7 +438,7 @@ class LiveTrader:
             return
         asset, side = job["asset"], job["side"]
         prices = dict(self.bot.prices)
-        if not self.bot.feed.live:
+        if not force and not self.bot.feed.live:
             self._log(f"skip {side} {asset}: price feed not live", "warn")
             return
         if not self._refresh_balances():
@@ -398,6 +454,14 @@ class LiveTrader:
         if side == "buy":
             usd = live_eq * job["frac"]
             usd = min(usd, float(self.cfg.get("max_trade_usd", 2.0)))
+            cap = float(self.cfg.get("max_total_exposure_usd", 0.0) or 0.0)
+            if cap > 0:
+                cur = self._current_exposure_usd(prices)
+                room = cap - cur
+                if room <= 0:
+                    self._log(f"skip buy {asset}: total exposure ${cur:.2f} at cap ${cap:.2f}", "warn")
+                    return
+                usd = min(usd, room)
             free_sol_usd = max(0.0, (self.balances.get("SOL", 0) - gas_res)) * sol_px
             usd = min(usd, free_sol_usd)
             if usd < float(self.cfg.get("min_trade_usd", 1.0)):
@@ -633,6 +697,13 @@ class LiveTrader:
             return
         if not hasattr(self, "_last_recon"):
             self._last_recon = 0.0
+        # Kill switch: checked every tick, independent of the dashboard.
+        if self.kill_switch_active():
+            if not self.st.get("halted"):
+                self.halt("kill switch file present")
+            if os.environ.get("KILL_SWITCH_FLATTEN", "").lower() in ("1", "true", "yes", "on"):
+                self._flatten_all(prices or {})
+            return
         self.maybe_sweep(prices or {})
         if self.can_trade() and time.time() - self._last_recon > 600:
             self._last_recon = time.time()
@@ -672,6 +743,10 @@ class LiveTrader:
             "max_trade_usd": self.cfg.get("max_trade_usd", 2.0),
             "min_trade_usd": self.cfg.get("min_trade_usd", 1.0),
             "max_daily_loss_usd": self.cfg.get("max_daily_loss_usd", 10.0),
+            "max_total_exposure_usd": self.cfg.get("max_total_exposure_usd", 0.0),
+            "current_exposure_usd": round(self._current_exposure_usd(prices), 2),
+            "kill_switch_active": self.kill_switch_active(),
+            "kill_switch_path": self.kill_switch_path(),
             "slippage_bps": self.cfg.get("slippage_bps", 100),
             "price_guard_pct": self.cfg.get("price_guard_pct", 2.0),
             "max_impact_pct": self.cfg.get("max_impact_pct", 1.0),
