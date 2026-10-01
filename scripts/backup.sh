@@ -76,14 +76,17 @@ fi
 log "creating archive of: ${INCLUDE[*]}"
 tar -czf "$ARCHIVE" -C "$DIPBOT_DIR" "${INCLUDE[@]}" || die "tar failed" 2
 
-# ---- encrypt (age preferred, gpg fallback) ----
-if command -v age >/dev/null 2>&1; then
-  printf '%s' "$BACKUP_PASSPHRASE" | age -p -a -o "$ENC" "$ARCHIVE" \
-    || die "age encryption failed" 2
-elif command -v gpg >/dev/null 2>&1; then
+# ---- encrypt (gpg preferred: headless-safe; age fallback) ----
+# NOTE: `age -p` needs a TTY to read the passphrase and fails under systemd
+# ("standard input is not a terminal, and /dev/tty is not available"), so gpg
+# (--passphrase-fd) is preferred for unattended/timer runs.
+if command -v gpg >/dev/null 2>&1; then
   gpg --batch --yes --symmetric --cipher-algo AES256 \
       --passphrase-fd 3 -o "$ENC" "$ARCHIVE" 3<<<"$BACKUP_PASSPHRASE" \
     || die "gpg encryption failed" 2
+elif command -v age >/dev/null 2>&1; then
+  printf '%s' "$BACKUP_PASSPHRASE" | age -p -a -o "$ENC" "$ARCHIVE" \
+    || die "age encryption failed" 2
 else
   die "neither 'age' nor 'gpg' is installed" 2
 fi
