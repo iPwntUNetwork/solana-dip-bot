@@ -19,21 +19,47 @@ encrypted off-VPS backup, the schedule, and the restore drill.
 | `.env` (real secrets) | ❌ | **never** — keep secrets in a password manager |
 | keypair / wallet json | ❌ (opt-in) | `BACKUP_INCLUDE_KEY=true` to include |
 
+## Destinations
+
+`BACKUP_DEST` accepts any of:
+
+| Form | Meaning | Off-VPS? |
+|------|---------|----------|
+| `s3://<bucket>[/<prefix>]` | **Cloudflare R2** / any S3-compatible store (uses `aws-cli`, rclone fallback) | ✅ |
+| `<remote>:<path>` | rclone remote, e.g. `b2:dipbot-backups` | ✅ |
+| `user@host:/path` | `scp` to a second host | ✅ |
+| `/abs/path` | local directory copy | ❌ same box |
+
+**Cloudflare R2 (recommended)** — a full click-by-click walkthrough (bucket, API
+token, endpoint, `.env` lines, verification) is in **[R2-BACKUP-SETUP.md](R2-BACKUP-SETUP.md)**.
+
 ## Setup
 
 1. Install an encryptor: `age` (preferred) or `gpg`.
-2. Install `rclone` (for cloud) or configure SSH keys (for `scp`).
-3. Create `/etc/dipbot/backup.env` (chmod 600):
+2. Install a uploader: `aws-cli` (for `s3://`/R2), `rclone` (for cloud), or configure
+   SSH keys (for `scp`).
+3. Create `/etc/dipbot/backup.env` (chmod 600). For **Cloudflare R2**:
 
    ```sh
    BACKUP_PASSPHRASE='<long-random-passphrase>'   # store in your password manager
-   BACKUP_DEST='b2:dipbot-backups'                # rclone remote, or user@host:/srv/bk
+   BACKUP_DEST='s3://dipbot-backups'
+   BACKUP_S3_ENDPOINT='https://<ACCOUNT_ID>.r2.cloudflarestorage.com'
+   BACKUP_S3_ACCESS_KEY_ID='<r2-access-key-id>'
+   BACKUP_S3_SECRET_ACCESS_KEY='<r2-secret-access-key>'
+   BACKUP_S3_REGION='auto'
    BACKUP_DIR='/opt/dipbot/backups'
    BACKUP_KEEP=14
    # BACKUP_INCLUDE_KEY=false
    ```
 
-4. Test once: `./scripts/backup.sh` → confirm the `.enc` file appears at the destination.
+   ...or for an rclone remote / scp target:
+
+   ```sh
+   BACKUP_DEST='b2:dipbot-backups'                # or user@host:/srv/bk
+   ```
+
+4. Test once: `./scripts/backup.sh` → it exits 0, logs `shipped to ...` **and**
+   `verified remote: ...`, and the `.enc` object is visible in the bucket.
 
 ## Schedule (daily, 03:15 UTC)
 
@@ -56,7 +82,14 @@ Or a cron fallback:
 ## Restore procedure (drill this quarterly)
 
 1. **Stop the bot:** `sudo systemctl stop dipbot`
-2. **Fetch the latest archive** from the off-VPS destination:
+2. **Fetch the latest archive** from the off-VPS destination. For **R2**:
+
+   ```sh
+   aws --endpoint-url "$BACKUP_S3_ENDPOINT" s3 cp \
+       "s3://dipbot-backups/dipbot-<host>-<stamp>.tar.gz.enc" /tmp/
+   ```
+
+   ...or for an rclone remote:
    `rclone copy b2:dipbot-backups/dipbot-<host>-<stamp>.tar.gz.enc /tmp/`
 3. **Restore:**
    ```sh
@@ -84,6 +117,8 @@ Or a cron fallback:
 | Failure | Detection | Response |
 |---------|-----------|----------|
 | Backup job fails | timer status / alert | check `BACKUP_DEST` creds, disk space |
+| R2 upload 403 | `aws s3 cp` error in log | token lacks Object Read & Write, or is scoped to another bucket |
+| R2 "bucket not found" | upload/verify error | wrong `BACKUP_S3_ENDPOINT` account id, or bucket name typo |
 | Passphrase lost | restore drill fails | **unrecoverable** — rotate to a new passphrase and re-back-up |
 | VPS lost | — | restore on a fresh host, re-provision `.env`, re-arm |
 | Key lost | wallet unreachable | restore key from its **separate** offline backup |

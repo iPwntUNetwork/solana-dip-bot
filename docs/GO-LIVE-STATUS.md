@@ -30,7 +30,7 @@ private key is read in exactly one place (`solana_wallet.load_secret()`), and `p
 |---|-------|--------|
 | 1 | No automated tests / CI / parity harness | ✅ **CLOSED** — 106 tests + CI gate (ruff/mypy/pytest/pip-audit/gitleaks) + `scripts/parity_check.py` (PR #1, #5) |
 | 2 | No monitoring, alerting or heartbeat | ✅ **CLOSED** — `/healthz`, watchdog, webhook alerts, log rotation (PR #2) |
-| 3 | No backups / DR | ✅ **CLOSED (code)** — encrypted off-VPS backup + restore + runbook (PR #4). ⚠️ **needs a real destination** |
+| 3 | No backups / DR | ✅ **CLOSED (code)** — encrypted off-VPS backup + restore + runbook (PR #4); **Cloudflare R2 destination wired** (`scripts/backup.sh` + `scripts/backup_dest.py`, PR #7). ⚠️ **needs your R2 bucket + token** → `docs/R2-BACKUP-SETUP.md` |
 | 4 | No RPC failover | ✅ fixed (retry + backoff + pooled session) |
 | 5 | No RPC-health gate before firing | ✅ fixed (halts after 3 fails) |
 | 6 | Unconfirmed tx could be re-sent (double-spend) | ✅ fixed (on-chain verify, never re-send) |
@@ -62,9 +62,10 @@ graceful shutdown, dependency lockfile. See `audit-report.html`.
 
 These cannot be completed in the sandbox — they need real infrastructure/credentials:
 
-1. **Backup destination** — an rclone remote (Backblaze B2 / S3) or an `scp` target, plus a
-   `BACKUP_PASSPHRASE` in your password manager. Then enable the daily timer.
-   → `docs/BACKUP-RESTORE.md`
+1. **Backup destination** — **Cloudflare R2 is now wired** (`s3://` support in `scripts/backup.sh`,
+   classification in `scripts/backup_dest.py`). What remains is *your* side: create the bucket +
+   bucket-scoped R2 API token, drop the credentials in `/etc/dipbot/backup.env`, and enable the
+   daily timer. → **`docs/R2-BACKUP-SETUP.md`** (click-by-click)
 2. **Alert webhook** — set `ALERT_WEBHOOK_URL` (Slack/Discord/ntfy) so the watchdog can reach you.
 3. **HTTPS + real RPC** — front the panel with Caddy/nginx + TLS (`COOKIE_SECURE=true`,
    `ENABLE_HSTS=true`), and set a dedicated `SOLANA_RPC_URL` (Helius/QuickNode) instead of the
